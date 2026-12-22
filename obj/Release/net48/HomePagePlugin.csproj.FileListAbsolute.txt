@@ -1,0 +1,14 @@
+/workspaces/HP/bin/Release/net48/mb_HomePagePlugin.dll
+/workspaces/HP/bin/Release/net48/mb_HomePagePlugin.pdb
+/workspaces/HP/bin/Release/net48/SharpDX.dll
+/workspaces/HP/bin/Release/net48/SharpDX.Direct2D1.dll
+/workspaces/HP/bin/Release/net48/SharpDX.DXGI.dll
+/workspaces/HP/obj/Release/net48/HomePagePlugin.csproj.AssemblyReference.cache
+/workspaces/HP/obj/Release/net48/HomePagePlugin.GeneratedMSBuildEditorConfig.editorconfig
+/workspaces/HP/obj/Release/net48/HomePagePlugin.AssemblyInfoInputs.cache
+/workspaces/HP/obj/Release/net48/HomePagePlugin.AssemblyInfo.cs
+/workspaces/HP/obj/Release/net48/HomePagePlugin.csproj.CoreCompileInputs.cache
+/workspaces/HP/obj/Release/net48/HomePagePlugin.sourcelink.json
+/workspaces/HP/obj/Release/net48/HomePage.06F954A1.Up2Date
+/workspaces/HP/obj/Release/net48/mb_HomePagePlugin.dll
+/workspaces/HP/obj/Release/net48/mb_HomePagePlugin.pdb

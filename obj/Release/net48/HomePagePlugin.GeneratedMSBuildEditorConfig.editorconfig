@@ -1,0 +1,8 @@
+is_global = true
+build_property.RootNamespace = MusicBeePlugin
+build_property.ProjectDir = /workspaces/HP/
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.CsWinRTUseWindowsUIXamlProjections = false
+build_property.EffectiveAnalysisLevelStyle = 
+build_property.EnableCodeStyleSeverity = 

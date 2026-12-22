@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>mb_HomePagePlugin</AssemblyName>
+    <RootNamespace>MusicBeePlugin</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="HomePagePlugin.cs" />
+    <EmbeddedResource Include="warning.png" LogicalName="MusicBeePlugin.warning.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpDX.Direct2D1" Version="4.2.0" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- SharpDX goes into "HomePage Plugin\RotatingElement" beside the plugin DLL: copy both into MusicBee\Plugins -->
+  <Target Name="ArrangeRotatingElementDependencies" AfterTargets="Build">
+    <MakeDir Directories="$(OutDir)HomePage Plugin\RotatingElement" />
+    <ItemGroup>
+      <RotatingElementDependencies Include="$(OutDir)SharpDX.dll;$(OutDir)SharpDX.Direct2D1.dll;$(OutDir)SharpDX.DXGI.dll" />
+    </ItemGroup>
+    <Move SourceFiles="@(RotatingElementDependencies)" DestinationFolder="$(OutDir)HomePage Plugin\RotatingElement" />
+  </Target>
+
+</Project>
