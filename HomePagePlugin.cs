@@ -3333,6 +3333,9 @@ internal static class HomePageSettings
 
 	private static Timer notifyTimer;
 	private static bool pendingRebuild;
+	private static bool pendingLayout;
+	// True while Changed is raised for on/off switches only: nothing on the page moved.
+	internal static bool LayoutUnchanged { get; private set; }
 
 	// Raised after a setting changed. The argument is true when the library data has to be rebuilt.
 	internal static event Action<bool> Changed;
@@ -3531,7 +3534,7 @@ internal static class HomePageSettings
 	internal static int RotatingArtY { get; private set; }
 	internal static bool RotatingAbove { get; private set; }
 
-	internal static void SetRotatingOn(bool on) { RotatingOn = on; Notify(false); }
+	internal static void SetRotatingOn(bool on) { RotatingOn = on; NotifyToggle(); }
 	internal static void SetShowRotatingButton(bool on) { ShowRotatingButton = on; Notify(true); }
 	internal static void SetRotatingButtonSize(int value) { RotatingButtonSizePercent = Clamp(value, 50, 200); Notify(true); }
 	internal static void SetRotatingIconPath(string path) { RotatingIconPath = (path ?? "").Replace('\r', ' ').Replace('\n', ' '); Notify(false); }
@@ -5205,6 +5208,18 @@ internal static class HomePageSettings
 	// Must be called on the UI thread.
 	private static void Notify(bool rebuild)
 	{
+		pendingLayout = true;
+		Schedule(rebuild);
+	}
+
+	// For on/off switches that leave the page layout as it is.
+	private static void NotifyToggle()
+	{
+		Schedule(false);
+	}
+
+	private static void Schedule(bool rebuild)
+	{
 		pendingRebuild |= rebuild;
 		if (notifyTimer == null)
 		{
@@ -5214,6 +5229,8 @@ internal static class HomePageSettings
 				notifyTimer.Stop();
 				bool rebuildNow = pendingRebuild;
 				pendingRebuild = false;
+				LayoutUnchanged = !pendingLayout;
+				pendingLayout = false;
 				Save();
 				Changed?.Invoke(rebuildNow);
 			};
@@ -5231,6 +5248,8 @@ internal static class HomePageSettings
 		}
 		bool rebuildNow = rebuild || pendingRebuild;
 		pendingRebuild = false;
+		pendingLayout = false;
+		LayoutUnchanged = false;
 		Save();
 		Changed?.Invoke(rebuildNow);
 	}
@@ -5908,7 +5927,7 @@ internal static class HomePageSettings
 		{
 			MiniPlayer.EsconderMini();
 		}
-		Notify(false);
+		NotifyToggle();
 	}
 
 	internal static void SetMiniCircle(bool on)
@@ -17083,6 +17102,7 @@ internal class PainelInicio : Control
 		{
 			return;
 		}
+		bool somentePintar = !recarregar && HomePageSettings.LayoutUnchanged;
 		Action acao = () =>
 		{
 			if (IsDisposed)
@@ -17092,6 +17112,10 @@ internal class PainelInicio : Control
 			if (recarregar)
 			{
 				Atualizar();
+			}
+			else if (somentePintar)
+			{
+				Invalidate();
 			}
 			else
 			{
@@ -17476,7 +17500,6 @@ internal class PainelInicio : Control
 		areas.Clear();
 		titulos.Clear();
 		nowPlayingSectionBounds = Rectangle.Empty;
-		nowPlayingHost.Visible = false;
 		barraBusca = Rectangle.Empty;
 		botaoMenu = Rectangle.Empty;
 		botaoAtualizarBusca = Rectangle.Empty;
@@ -17492,6 +17515,7 @@ internal class PainelInicio : Control
 		}
 		if (inicio == null || Width <= 0)
 		{
+			nowPlayingHost.Visible = false;
 			PosicionarBusca();
 			Invalidate();
 			return;

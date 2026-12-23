@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("mb_HomePagePlugin")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+60783a1db5e1c6863afee3c00892458db53836ce")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+89b6dad492bf63a7ab79f5731b133039c2284c0a")]
 [assembly: System.Reflection.AssemblyProductAttribute("mb_HomePagePlugin")]
 [assembly: System.Reflection.AssemblyTitleAttribute("mb_HomePagePlugin")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
