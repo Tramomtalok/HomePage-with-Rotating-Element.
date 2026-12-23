@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="HomePagePlugin.cs" />
     <EmbeddedResource Include="warning.png" LogicalName="MusicBeePlugin.warning.png" />
+    <EmbeddedResource Include="Screenshot 2026-12-23 223734.png" LogicalName="MusicBeePlugin.CdKnobReference.png" />
   </ItemGroup>
 
   <ItemGroup>

@@ -16945,6 +16945,14 @@ internal class PainelInicio : Control
 		Controls.Add(nowPlayingHost);
 		plugin.AddNowPlayingSection(nowPlayingHost);
 		Rotating.RotatingElementHost.Attach(this);
+		Disposed += (s, a) =>
+		{
+			if (gradienteCache != null)
+			{
+				gradienteCache.Dispose();
+				gradienteCache = null;
+			}
+		};
 		AttachNowPlayingMouseWheel(nowPlayingHost);
 		espera.Tick += delegate
 		{
@@ -18352,6 +18360,114 @@ internal class PainelInicio : Control
 		return baixo;
 	}
 
+	// The page gradient is kept as a picture and only the part being repainted is copied to the screen.
+	private Bitmap gradienteCache;
+	private string gradienteChave;
+
+	private void DesenharGradiente(Graphics graphics, int altura, Rectangle recorte)
+	{
+		Rectangle alvo = Rectangle.Intersect(new Rectangle(0, -rolagem, Width, altura), recorte);
+		if (alvo.Width <= 0 || alvo.Height <= 0)
+		{
+			return;
+		}
+		bool personalizado = HomePageSettings.PageTopGradientTopEnabled || HomePageSettings.PageTopGradientMiddleEnabled || HomePageSettings.PageTopGradientBottomEnabled;
+		Color meioPadrao = Color.FromArgb(
+			(corTopo.R + Fundo.R) / 2,
+			(corTopo.G + Fundo.G) / 2,
+			(corTopo.B + Fundo.B) / 2);
+		Color corTopoGradiente = HomePageSettings.PageTopGradientTopEnabled ? Color.FromArgb(HomePageSettings.PageTopGradientTopArgb) : corTopo;
+		Color corMeioGradiente = HomePageSettings.PageTopGradientMiddleEnabled ? Color.FromArgb(HomePageSettings.PageTopGradientMiddleArgb) : meioPadrao;
+		Color corBaixoGradiente = HomePageSettings.PageTopGradientBottomEnabled ? Color.FromArgb(HomePageSettings.PageTopGradientBottomArgb) : Fundo;
+		// everything that changes the look of the picture
+		string chave = string.Concat(Width, "|", altura, "|", personalizado, "|", corTopoGradiente.ToArgb(), "|",
+			corMeioGradiente.ToArgb(), "|", corBaixoGradiente.ToArgb(), "|", Fundo.ToArgb(), "|",
+			HomePageSettings.PageTopGradientTopSpread, "|", HomePageSettings.PageTopGradientMiddleSpread, "|",
+			HomePageSettings.PageTopGradientBottomSpread);
+		if (gradienteCache == null || gradienteChave != chave)
+		{
+			if (gradienteCache != null)
+			{
+				gradienteCache.Dispose();
+				gradienteCache = null;
+			}
+			Bitmap nova = new Bitmap(Math.Max(1, Width), altura, PixelFormat.Format32bppPArgb);
+			using (Graphics g = Graphics.FromImage(nova))
+			{
+				g.Clear(Fundo);
+				g.SmoothingMode = SmoothingMode.AntiAlias;
+				g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+				Rectangle inteiro = new Rectangle(0, 0, Width, altura);
+				using (LinearGradientBrush brush = new LinearGradientBrush(inteiro, corTopoGradiente, corBaixoGradiente, LinearGradientMode.Vertical))
+				{
+					if (personalizado)
+					{
+						ColorBlend cores = new ColorBlend(101)
+						{
+							Colors = new Color[101],
+							Positions = new float[101]
+						};
+						for (int i = 0; i <= 100; i++)
+						{
+							float posicao = i / 100f;
+							cores.Positions[i] = posicao;
+							cores.Colors[i] = CorGradientePorAltura(
+								posicao,
+								corTopoGradiente,
+								corMeioGradiente,
+								corBaixoGradiente,
+								HomePageSettings.PageTopGradientTopSpread,
+								HomePageSettings.PageTopGradientMiddleSpread,
+								HomePageSettings.PageTopGradientBottomSpread);
+						}
+						brush.InterpolationColors = cores;
+					}
+					g.FillRectangle(brush, inteiro);
+				}
+			}
+			gradienteCache = nova;
+			gradienteChave = chave;
+		}
+		GraphicsState estado = graphics.Save();
+		graphics.CompositingMode = CompositingMode.SourceCopy;
+		graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+		graphics.PixelOffsetMode = PixelOffsetMode.Half;
+		graphics.DrawImage(gradienteCache, alvo,
+			new Rectangle(alvo.X, alvo.Y + rolagem, alvo.Width, alvo.Height), GraphicsUnit.Pixel);
+		graphics.Restore(estado);
+	}
+
+	// Screen area of the search row (bar and buttons), with room for their shadows.
+	private Rectangle AreaLinhaBusca()
+	{
+		Rectangle uniao = Rectangle.Empty;
+		Action<Rectangle> juntar = r =>
+		{
+			if (!r.IsEmpty)
+			{
+				Rectangle naTela = NaTela(r);
+				uniao = uniao.IsEmpty ? naTela : Rectangle.Union(uniao, naTela);
+			}
+		};
+		juntar(barraBusca);
+		juntar(botaoMenu);
+		juntar(botaoAtualizarBusca);
+		juntar(botaoVu);
+		juntar(botaoLancamentos);
+		juntar(botaoMini);
+		juntar(botaoRotativo);
+		juntar(botaoAgora);
+		foreach (Rectangle r in botoesPlaylist)
+		{
+			juntar(r);
+		}
+		foreach (Rectangle r in botoesFiltro)
+		{
+			juntar(r);
+		}
+		return uniao.IsEmpty ? uniao : Rectangle.Inflate(uniao, E(40), E(40));
+	}
+
 	private void Desenhar(PaintEventArgs e)
 	{
 		Graphics graphics = e.Graphics;
@@ -18362,50 +18478,7 @@ internal class PainelInicio : Control
 		int alturaGradiente = nowPlayingSectionBounds.IsEmpty
 			? E(340)
 			: Math.Max(1, nowPlayingSectionBounds.Top);
-		Rectangle rectangle = new Rectangle(0, -rolagem, Width, alturaGradiente);
-		if (rectangle.Bottom > 0)
-		{
-			if (HomePageSettings.PageTopGradientTopEnabled || HomePageSettings.PageTopGradientMiddleEnabled || HomePageSettings.PageTopGradientBottomEnabled)
-			{
-				Color meioPadrao = Color.FromArgb(
-					(corTopo.R + Fundo.R) / 2,
-					(corTopo.G + Fundo.G) / 2,
-					(corTopo.B + Fundo.B) / 2);
-				Color corTopoGradiente = HomePageSettings.PageTopGradientTopEnabled ? Color.FromArgb(HomePageSettings.PageTopGradientTopArgb) : corTopo;
-				Color corMeioGradiente = HomePageSettings.PageTopGradientMiddleEnabled ? Color.FromArgb(HomePageSettings.PageTopGradientMiddleArgb) : meioPadrao;
-				Color corBaixoGradiente = HomePageSettings.PageTopGradientBottomEnabled ? Color.FromArgb(HomePageSettings.PageTopGradientBottomArgb) : Fundo;
-				ColorBlend cores = new ColorBlend(101)
-				{
-					Colors = new Color[101],
-					Positions = new float[101]
-				};
-				for (int i = 0; i <= 100; i++)
-				{
-					float posicao = i / 100f;
-					cores.Positions[i] = posicao;
-					cores.Colors[i] = CorGradientePorAltura(
-						posicao,
-						corTopoGradiente,
-						corMeioGradiente,
-						corBaixoGradiente,
-						HomePageSettings.PageTopGradientTopSpread,
-						HomePageSettings.PageTopGradientMiddleSpread,
-						HomePageSettings.PageTopGradientBottomSpread);
-				}
-				using (LinearGradientBrush brush = new LinearGradientBrush(rectangle, corTopoGradiente, corBaixoGradiente, LinearGradientMode.Vertical))
-				{
-					brush.InterpolationColors = cores;
-					graphics.FillRectangle(brush, rectangle);
-				}
-			}
-			else
-			{
-				using (LinearGradientBrush brush = new LinearGradientBrush(rectangle, corTopo, Fundo, LinearGradientMode.Vertical))
-				{
-					graphics.FillRectangle(brush, rectangle);
-				}
-			}
-		}
+		DesenharGradiente(graphics, alturaGradiente, e.ClipRectangle);
 		// Rotating element in "behind" mode: above the background colour, below everything else.
 		Rotating.RotatingElementHost.PaintBehind(this, graphics);
 		if (inicio == null)
@@ -18414,14 +18487,23 @@ internal class PainelInicio : Control
 			return;
 		}
 		// The Today's Pick panel uses the same background and gradient as the rest of the page.
-		DesenharBarraBusca(graphics);
-		DesenharIconesBusca(graphics);
-		DesenharBotaoSortear(graphics, botaoSortear, sobSortear, HomePageSettings.TopSongs);
-		DesenharBotaoSortear(graphics, botaoSortearAlbuns, sobSortearAlbuns, HomePageSettings.Albums);
+		if (AreaLinhaBusca().IntersectsWith(e.ClipRectangle))
+		{
+			DesenharBarraBusca(graphics);
+			DesenharIconesBusca(graphics);
+		}
+		if (NaTela(botaoSortear).IntersectsWith(e.ClipRectangle))
+		{
+			DesenharBotaoSortear(graphics, botaoSortear, sobSortear, HomePageSettings.TopSongs);
+		}
+		if (NaTela(botaoSortearAlbuns).IntersectsWith(e.ClipRectangle))
+		{
+			DesenharBotaoSortear(graphics, botaoSortearAlbuns, sobSortearAlbuns, HomePageSettings.Albums);
+		}
 		foreach (TituloSecao titulo in titulos)
 		{
 			Rectangle rectangle2 = new Rectangle(titulo.X + E(12), titulo.Y - rolagem, Math.Max(1, titulo.Width - E(12)), FH(titulo.Grupo, 40));
-			if (rectangle2.Bottom >= 0 && rectangle2.Top <= Height)
+			if (rectangle2.Bottom >= 0 && rectangle2.Top <= Height && rectangle2.IntersectsWith(e.ClipRectangle))
 			{
 				bool topSongsClickable = titulo.Grupo == HomePageSettings.TopSongs && titulo.Y == tituloTopSongs.Y;
 				TextRenderer.DrawText(graphics, titulo.Texto, Fonte(titulo.Grupo, 0), rectangle2, topSongsClickable && sobTituloTopSongs ? Texto2 : Texto, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
@@ -18449,7 +18531,10 @@ internal class PainelInicio : Control
 				}
 			}
 		}
-		DesenharResultadosBusca(graphics);
+		if (Rectangle.Inflate(RetanguloResultados(), E(12), E(12)).IntersectsWith(e.ClipRectangle))
+		{
+			DesenharResultadosBusca(graphics);
+		}
 		if (RetanguloCartaoVu().IntersectsWith(e.ClipRectangle))
 		{
 			DesenharVuMeter(graphics);
@@ -18855,12 +18940,54 @@ internal class PainelInicio : Control
 			g.Restore(estado);
 			return;
 		}
-		using (TextureBrush pincel = new TextureBrush(imagem, WrapMode.Clamp))
+		Bitmap pronta = CapaNoTamanho(imagem, r.Size);
+		if (pronta == null)
+		{
+			return;
+		}
+		using (TextureBrush pincel = new TextureBrush(pronta, WrapMode.Clamp))
 		{
 			pincel.TranslateTransform(r.X, r.Y);
-			pincel.ScaleTransform((float)r.Width / imagem.Width, (float)r.Height / imagem.Height);
 			g.FillPath(pincel, caminho);
 		}
+	}
+
+	// Resized covers, kept per source picture: they are dropped together with the picture they came from.
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Image, Dictionary<Size, Bitmap>> capasProntas =
+		new System.Runtime.CompilerServices.ConditionalWeakTable<Image, Dictionary<Size, Bitmap>>();
+
+	private static Bitmap CapaNoTamanho(Image origem, Size tamanho)
+	{
+		if (tamanho.Width <= 0 || tamanho.Height <= 0)
+		{
+			return null;
+		}
+		Dictionary<Size, Bitmap> tamanhos = capasProntas.GetValue(origem, _ => new Dictionary<Size, Bitmap>());
+		Bitmap pronta;
+		if (tamanhos.TryGetValue(tamanho, out pronta))
+		{
+			return pronta;
+		}
+		if (tamanhos.Count >= 4)
+		{
+			// the window or the size settings changed several times: start over
+			foreach (Bitmap antiga in tamanhos.Values)
+			{
+				antiga.Dispose();
+			}
+			tamanhos.Clear();
+		}
+		pronta = new Bitmap(tamanho.Width, tamanho.Height, PixelFormat.Format32bppPArgb);
+		using (Graphics g = Graphics.FromImage(pronta))
+		using (ImageAttributes bordas = new ImageAttributes())
+		{
+			g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+			g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+			bordas.SetWrapMode(WrapMode.TileFlipXY);
+			g.DrawImage(origem, new Rectangle(Point.Empty, tamanho), 0, 0, origem.Width, origem.Height, GraphicsUnit.Pixel, bordas);
+		}
+		tamanhos[tamanho] = pronta;
+		return pronta;
 	}
 
 	private static GraphicsPath Elipse(Rectangle r)
@@ -33504,6 +33631,7 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 _marqueeBounds.Width * _scale, _marqueeBounds.Height * _scale));
             area.Inflate(2, 2);
             Invalidate(area);
+            Update();
         }
 
         /// <summary>
@@ -33952,6 +34080,13 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 return;
 
             Graphics graphics = e.Graphics;
+            // A scroll step only needs the saved background and the moving text.
+            if (PaintScrollStep(graphics, e.ClipRectangle, _scrollText) ||
+                PaintScrollStep(graphics, e.ClipRectangle, _scrollTag))
+                return;
+            ScrollingText oldText = _scrollText, oldTag = _scrollTag;
+            _scrollText = null;
+            _scrollTag = null;
             graphics.Clear(DefaultBackground);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -33964,7 +34099,11 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 StopMarquee();
             _scale = Math.Min(width / 1920f, height / 1080f);
             if (_scale <= 0f)
+            {
+                DropPatch(oldText);
+                DropPatch(oldTag);
                 return;
+            }
 
             GraphicsState state = graphics.Save();
             graphics.ScaleTransform(_scale, _scale);
@@ -34047,6 +34186,140 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
 
             DrawDisplayModeRoller(graphics, coverRight, panelHeight / 2f);
             graphics.Restore(state);
+
+            // Scrolling texts go last, so that what is behind them can be saved first.
+            FinishScrollingText(graphics, e.ClipRectangle, _scrollText, oldText);
+            FinishScrollingText(graphics, e.ClipRectangle, _scrollTag, oldTag);
+        }
+
+        private sealed class ScrollingText
+        {
+            public string Text, Family;
+            public float Size, Width;
+            public Color Color;
+            public RectangleF Bounds;      // design units
+            public DateTime StartedAt;
+            public Rectangle Area;         // screen pixels
+            public Bitmap Patch;           // what is behind the text in Area
+        }
+
+        private ScrollingText _scrollText, _scrollTag;
+
+        [System.Runtime.InteropServices.DllImport("gdi32.dll", EntryPoint = "BitBlt")]
+        private static extern bool CopyPixels(IntPtr target, int x, int y, int width, int height,
+            IntPtr source, int sourceX, int sourceY, int operation);
+
+        private static void DropPatch(ScrollingText item)
+        {
+            if (item != null && item.Patch != null)
+            {
+                item.Patch.Dispose();
+                item.Patch = null;
+            }
+        }
+
+        private void FinishScrollingText(Graphics graphics, Rectangle clip, ScrollingText item, ScrollingText old)
+        {
+            if (item == null)
+            {
+                DropPatch(old);
+                return;
+            }
+            item.Area = Rectangle.Ceiling(new RectangleF(item.Bounds.X * _scale, item.Bounds.Y * _scale,
+                item.Bounds.Width * _scale, item.Bounds.Height * _scale));
+            item.Area.Inflate(2, 2);
+            item.Area.Intersect(ClientRectangle);
+            if (old != null && old.Patch != null && old.Area == item.Area)
+            {
+                item.Patch = old.Patch;
+                old.Patch = null;
+            }
+            DropPatch(old);
+            // Save the background only when this repaint covered all of it.
+            if (item.Area.Width > 0 && item.Area.Height > 0 && clip.Contains(item.Area))
+                SavePatch(graphics, item);
+            DrawScrollingText(graphics, item);
+        }
+
+        private static void SavePatch(Graphics graphics, ScrollingText item)
+        {
+            DropPatch(item);
+            Bitmap patch = new Bitmap(item.Area.Width, item.Area.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            bool copied = false;
+            try
+            {
+                using (Graphics target = Graphics.FromImage(patch))
+                {
+                    IntPtr source = graphics.GetHdc();
+                    try
+                    {
+                        IntPtr destination = target.GetHdc();
+                        try
+                        {
+                            copied = CopyPixels(destination, 0, 0, item.Area.Width, item.Area.Height,
+                                source, item.Area.X, item.Area.Y, 0x00CC0020);   // SRCCOPY
+                        }
+                        finally { target.ReleaseHdc(destination); }
+                    }
+                    finally { graphics.ReleaseHdc(source); }
+                }
+            }
+            catch (Exception ex) { PluginLog.Error("save scrolling text background", ex); }
+            if (copied)
+                item.Patch = patch;
+            else
+                patch.Dispose();
+        }
+
+        private bool PaintScrollStep(Graphics graphics, Rectangle clip, ScrollingText item)
+        {
+            if (item == null || item.Patch == null || clip.IsEmpty || !item.Area.Contains(clip))
+                return false;
+            GraphicsState state = graphics.Save();
+            graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            graphics.DrawImage(item.Patch, item.Area, new Rectangle(Point.Empty, item.Area.Size), GraphicsUnit.Pixel);
+            graphics.Restore(state);
+            DrawScrollingText(graphics, item);
+            return true;
+        }
+
+        private void DrawScrollingText(Graphics graphics, ScrollingText item)
+        {
+            GraphicsState state = graphics.Save();
+            try
+            {
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                graphics.ScaleTransform(_scale, _scale);
+                graphics.SetClip(item.Bounds, CombineMode.Intersect);
+                using (Font font = new Font(item.Family, item.Size, FontStyle.Regular, GraphicsUnit.Pixel))
+                using (SolidBrush brush = new SolidBrush(item.Color))
+                using (StringFormat format = new StringFormat
+                {
+                    Alignment = StringAlignment.Near,
+                    LineAlignment = StringAlignment.Center,
+                    Trimming = StringTrimming.None,
+                    FormatFlags = StringFormatFlags.NoWrap
+                })
+                {
+                    float gap = Math.Max(40f / _scale, font.Size * 1.5f);
+                    double elapsedSeconds = Math.Max(0d, (DateTime.UtcNow - item.StartedAt).TotalSeconds - 0.8d);
+                    float cycleWidth = item.Width + gap;
+                    float offset = (float)(elapsedSeconds * 38f / _scale % cycleWidth);
+                    RectangleF firstCopy = new RectangleF(item.Bounds.Left - offset, item.Bounds.Top,
+                        item.Width + 8f / _scale, item.Bounds.Height);
+                    RectangleF secondCopy = new RectangleF(firstCopy.X + cycleWidth, item.Bounds.Top,
+                        item.Width + 8f / _scale, item.Bounds.Height);
+                    graphics.DrawString(item.Text, font, brush, firstCopy, format);
+                    graphics.DrawString(item.Text, font, brush, secondCopy, format);
+                }
+            }
+            finally
+            {
+                graphics.Restore(state);
+            }
         }
 
         protected override void OnSizeChanged(EventArgs e)
@@ -34099,6 +34372,8 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 _tagMarqueeTimer.Dispose();
                 _volumeSlideTimer.Stop();
                 _volumeSlideTimer.Dispose();
+                DropPatch(_scrollText);
+                DropPatch(_scrollTag);
                 ClearWaveformBitmaps();
                 if (_artworkPopup != null && !_artworkPopup.IsDisposed)
                     _artworkPopup.Close();
@@ -35089,25 +35364,16 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 if (!_marqueeTimer.Enabled)
                     _marqueeTimer.Start();
 
-                float gap = Math.Max(40f / _scale, font.Size * 1.5f);
-                double elapsedSeconds = Math.Max(0d, (DateTime.UtcNow - _marqueeStartedAt).TotalSeconds - 0.8d);
-                float cycleWidth = textWidth + gap;
-                float offset = (float)(elapsedSeconds * 38f / _scale % cycleWidth);
-                GraphicsState state = graphics.Save();
-                try
+                _scrollText = new ScrollingText
                 {
-                    graphics.SetClip(bounds, CombineMode.Intersect);
-                    RectangleF firstCopy = new RectangleF(bounds.Left - offset, bounds.Top,
-                        textWidth + 8f / _scale, bounds.Height);
-                    RectangleF secondCopy = new RectangleF(firstCopy.X + cycleWidth, bounds.Top,
-                        textWidth + 8f / _scale, bounds.Height);
-                    graphics.DrawString(value, font, brush, firstCopy, format);
-                    graphics.DrawString(value, font, brush, secondCopy, format);
-                }
-                finally
-                {
-                    graphics.Restore(state);
-                }
+                    Text = value,
+                    Family = fontFamily,
+                    Size = fontSize / _scale,
+                    Color = brush.Color,
+                    Bounds = bounds,
+                    Width = textWidth,
+                    StartedAt = _marqueeStartedAt
+                };
             }
         }
 
@@ -35270,24 +35536,16 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 }
                 if (!_tagMarqueeTimer.Enabled)
                     _tagMarqueeTimer.Start();
-                format.Alignment = StringAlignment.Near;
-                float gap = Math.Max(40f / _scale, font.Size * 1.5f);
-                double elapsedSeconds = Math.Max(0d, (DateTime.UtcNow - _tagMarqueeStartedAt).TotalSeconds - 0.8d);
-                float cycleWidth = textWidth + gap;
-                float offset = (float)(elapsedSeconds * 38f / _scale % cycleWidth);
-                GraphicsState saved = graphics.Save();
-                try
+                _scrollTag = new ScrollingText
                 {
-                    graphics.SetClip(area, CombineMode.Intersect);
-                    graphics.DrawString(_progressTagText, font, brush,
-                        new RectangleF(area.Left - offset, area.Top, textWidth + 8f / _scale, area.Height), format);
-                    graphics.DrawString(_progressTagText, font, brush,
-                        new RectangleF(area.Left - offset + cycleWidth, area.Top, textWidth + 8f / _scale, area.Height), format);
-                }
-                finally
-                {
-                    graphics.Restore(saved);
-                }
+                    Text = _progressTagText,
+                    Family = "Segoe UI",
+                    Size = _settings.ProgressBarTagFontSize / _scale,
+                    Color = brush.Color,
+                    Bounds = area,
+                    Width = textWidth,
+                    StartedAt = _tagMarqueeStartedAt
+                };
             }
         }
 
@@ -35312,6 +35570,7 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                 _tagMarqueeBounds.Width * _scale, _tagMarqueeBounds.Height * _scale));
             area.Inflate(2, 2);
             Invalidate(area);
+            Update();
         }
 
         private void RefreshProgressTagText()
@@ -45261,14 +45520,14 @@ using D2DX = SharpDX.DXGI;
     {
         public float Sensitivity = 1f;      // 0.1 .. 10
         public float Smoothing = 0.35f;     // 0 .. 0.95
-        public int RefreshRate = 30;        // 15 / 30 / 60 FPS
+        public int RefreshRate = 30;        // 15 / 20 / 24 / 30 / 60 FPS
         public bool Segmented;              // bars made of stacked pieces
         public int Segments = 8;            // pieces per bar (2..40)
         public int SegmentGap = 3;          // px between the pieces (0..10)
 
         public void Clamp()
         {
-            if (RefreshRate != 15 && RefreshRate != 30 && RefreshRate != 60) RefreshRate = 30;
+            if (RefreshRate != 15 && RefreshRate != 20 && RefreshRate != 24 && RefreshRate != 30 && RefreshRate != 60) RefreshRate = 30;
             if (float.IsNaN(Sensitivity) || Sensitivity < 0.1f || Sensitivity > 10f) Sensitivity = 1f;
             if (float.IsNaN(Smoothing) || Smoothing < 0f || Smoothing > 0.95f) Smoothing = 0.35f;
             Segments = Math.Max(2, Math.Min(40, Segments));
@@ -45343,6 +45602,8 @@ using D2DX = SharpDX.DXGI;
         public bool CdSpinEnabled = true;
         public int CdKnobStyle;
         public int CdKnobSize = 14;
+		public int CdKnobColorArgb;
+		public int CdKnobTransparency;
         public int CdRimAlpha = 59;
         public bool CdBlurEnabled;
         public int CdBlurIntensity = 50;
@@ -45620,6 +45881,7 @@ using D2DX = SharpDX.DXGI;
                     var size = settings.AlbumArtSize;
                     var bounds = new Rectangle(artworkPopup.Left + HomePageSettings.RotatingArtX,
                         artworkPopup.Top + HomePageSettings.RotatingArtY, size, size);
+                    if (CoveredByAnotherWindow(artworkPopup, bounds)) { SetInterval(CoveredInterval); return; }
                     Present(artworkPopup, bounds, bounds);
                     return;
                 }
@@ -45641,11 +45903,17 @@ using D2DX = SharpDX.DXGI;
                     StopPaintingBehind();
                     var target = page.RectangleToScreen(local);
                     var clip = page.RectangleToScreen(page.ClientRectangle);
+                    if (CoveredByAnotherWindow(page, Rectangle.Intersect(target, clip))) { SetInterval(CoveredInterval); return; }
                     Present(page.FindForm(), target, Rectangle.Intersect(target, clip));
                     return;
                 }
 
                 DisposeOverlay();
+                if (CoveredByAnotherWindow(page, page.RectangleToScreen(Rectangle.Intersect(local, page.ClientRectangle))))
+                {
+                    SetInterval(CoveredInterval);
+                    return;
+                }
                 var moved = paintPage != page || paintBounds != local;
                 if (moved) StopPaintingBehind();
                 if (!moved && Still && lastTarget == local) { SetInterval(100); return; }
@@ -45665,6 +45933,73 @@ using D2DX = SharpDX.DXGI;
                 ticking = false;
             }
         }
+
+        // ---- pause while another program's window hides the element ----
+        private const int CoveredInterval = 500;
+        private int coverCheckedAt;
+        private IntPtr coverWindow;
+        private Rectangle coverArea;
+        private bool covered;
+
+        // True only when one window of another program, above ours, hides the whole area.
+        // Anything that might be see-through does not count, so in doubt the element keeps moving.
+        private bool CoveredByAnotherWindow(Control control, Rectangle area)
+        {
+            if (area.Width <= 0 || area.Height <= 0 || !control.IsHandleCreated) return false;
+            var root = GetAncestor(control.Handle, 2);   // GA_ROOT
+            var now = Environment.TickCount;
+            if (root == coverWindow && area == coverArea && unchecked(now - coverCheckedAt) < CoveredInterval - 50)
+                return covered;
+            coverWindow = root;
+            coverArea = area;
+            coverCheckedAt = now;
+            covered = false;
+
+            uint ownProcess;
+            GetWindowThreadProcessId(root, out ownProcess);
+            // window rectangles include an invisible resize border
+            var border = (int)Math.Ceiling(8 * control.DeviceDpi / 96.0);
+            var window = root;
+            for (var i = 0; i < 500; i++)
+            {
+                window = GetWindow(window, 3);   // GW_HWNDPREV: the next window above
+                if (window == IntPtr.Zero) break;
+                if (!IsWindowVisible(window) || IsIconic(window)) continue;
+                uint process;
+                GetWindowThreadProcessId(window, out process);
+                if (process == ownProcess) continue;
+                // layered, click-through and composition-only windows can be transparent
+                if ((GetWindowLong(window, -20) & (0x00080000 | 0x00000020 | 0x00200000)) != 0) continue;
+                int cloaked;
+                if (DwmGetWindowAttribute(window, 14, out cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+                NativeBounds b;
+                if (!GetWindowRect(window, out b)) continue;
+                var solid = Rectangle.FromLTRB(b.Left + border, b.Top, b.Right - border, b.Bottom - border);
+                if (!solid.Contains(area)) continue;
+                var region = CreateRectRgn(0, 0, 0, 0);
+                var shaped = GetWindowRgn(window, region) > 1;   // an irregular window may have holes
+                DeleteObject(region);
+                if (shaped) continue;
+                covered = true;
+                break;
+            }
+            return covered;
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct NativeBounds { public int Left, Top, Right, Bottom; }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLong")] private static extern int GetWindowLong(IntPtr window, int index);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out NativeBounds bounds);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowRgn(IntPtr window, IntPtr region);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr handle);
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
         // Draws through the click-through window: used above the page content and above the album art.
         private void Present(Form owner, Rectangle target, Rectangle visible)
@@ -45966,6 +46301,8 @@ using D2DX = SharpDX.DXGI;
                         case "CdSpinEnabled": hasRotatingCdSettings |= bool.TryParse(value, out settings.CdSpinEnabled); break;
                         case "CdKnobStyle": hasRotatingCdSettings |= int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobStyle); break;
                         case "CdKnobSize": hasRotatingCdSettings |= int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobSize); break;
+						case "CdKnobTransparency": hasRotatingCdSettings |= int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobTransparency); break;
+						case "CdKnobColorArgb": hasRotatingCdSettings |= int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobColorArgb); break;
                         case "CdRimAlpha": hasRotatingCdSettings |= int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdRimAlpha); break;
                         case "CdBlurEnabled": hasRotatingCdSettings |= bool.TryParse(value, out settings.CdBlurEnabled); break;
                         case "CdBlurIntensity": hasRotatingCdSettings |= int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdBlurIntensity); break;
@@ -45994,6 +46331,7 @@ using D2DX = SharpDX.DXGI;
                 settings.CdShineAlpha = Math.Max(0, Math.Min(100, settings.CdShineAlpha));
                 settings.CdKnobStyle = Math.Max(0, Math.Min(2, settings.CdKnobStyle));
                 settings.CdKnobSize = Math.Max(5, Math.Min(40, settings.CdKnobSize));
+				settings.CdKnobTransparency = Math.Max(0, Math.Min(100, settings.CdKnobTransparency));
                 settings.CdRimAlpha = Math.Max(0, Math.Min(100, settings.CdRimAlpha));
                 settings.CdBlurIntensity = Math.Max(0, Math.Min(100, settings.CdBlurIntensity));
                 if (settings.BarSpacing < 0 || settings.BarSpacing > 20) settings.BarSpacing = 2;
@@ -46041,6 +46379,8 @@ using D2DX = SharpDX.DXGI;
                         case "spinEnabled": settings.CdSpinEnabled = value == "1"; break;
                         case "knobStyle": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobStyle); break;
                         case "knobSize": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobSize); break;
+						case "knobTransparency": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobTransparency); break;
+						case "knobColor": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdKnobColorArgb); break;
                         case "rimAlpha": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdRimAlpha); break;
                         case "blurEnabled": settings.CdBlurEnabled = value == "1"; break;
                         case "blurIntensity": int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out settings.CdBlurIntensity); break;
@@ -46056,6 +46396,7 @@ using D2DX = SharpDX.DXGI;
                 settings.CdShineAlpha = Math.Max(0, Math.Min(100, settings.CdShineAlpha));
                 settings.CdKnobStyle = Math.Max(0, Math.Min(2, settings.CdKnobStyle));
                 settings.CdKnobSize = Math.Max(5, Math.Min(40, settings.CdKnobSize));
+				settings.CdKnobTransparency = Math.Max(0, Math.Min(100, settings.CdKnobTransparency));
                 settings.CdRimAlpha = Math.Max(0, Math.Min(100, settings.CdRimAlpha));
                 settings.CdBlurIntensity = Math.Max(0, Math.Min(100, settings.CdBlurIntensity));
                 return true;
@@ -46104,6 +46445,8 @@ using D2DX = SharpDX.DXGI;
                     "CdSpinEnabled=" + settings.CdSpinEnabled,
                     "CdKnobStyle=" + settings.CdKnobStyle.ToString(CultureInfo.InvariantCulture),
                     "CdKnobSize=" + settings.CdKnobSize.ToString(CultureInfo.InvariantCulture),
+					"CdKnobTransparency=" + settings.CdKnobTransparency.ToString(CultureInfo.InvariantCulture),
+					"CdKnobColorArgb=" + settings.CdKnobColorArgb.ToString(CultureInfo.InvariantCulture),
                     "CdRimAlpha=" + settings.CdRimAlpha.ToString(CultureInfo.InvariantCulture),
                     "CdBlurEnabled=" + settings.CdBlurEnabled,
                     "CdBlurIntensity=" + settings.CdBlurIntensity.ToString(CultureInfo.InvariantCulture),
@@ -46170,6 +46513,8 @@ using D2DX = SharpDX.DXGI;
             settings.CdSpinEnabled = true;
             settings.CdKnobStyle = 0;
             settings.CdKnobSize = 14;
+			settings.CdKnobTransparency = 0;
+			settings.CdKnobColorArgb = 0;
             settings.CdRimAlpha = 59;
             settings.CdBlurEnabled = false;
             settings.CdBlurIntensity = 50;
@@ -46299,8 +46644,8 @@ using D2DX = SharpDX.DXGI;
                 Slider("Smoothing", 0, 95, () => (int)Math.Round(s.Smoothing * 100), value => s.Smoothing = value / 100f, value => value + " %");
                 Check("Fade spectrum and CD on play/pause (uses CD spin time)",
                     () => s.FadeSpectrumOnPlayPause, value => s.FadeSpectrumOnPlayPause = value);
-                var refreshRates = new[] { 15, 30, 60 };
-                Slider("Refresh rate", 0, 2, () => s.RefreshRate == 15 ? 0 : (s.RefreshRate == 60 ? 2 : 1), value => s.RefreshRate = refreshRates[value],
+                var refreshRates = new[] { 15, 20, 24, 30, 60 };
+                Slider("Refresh rate", 0, refreshRates.Length - 1, () => Math.Max(0, Array.IndexOf(refreshRates, s.RefreshRate)), value => s.RefreshRate = refreshRates[value],
                     value => refreshRates[value] + " FPS");
 
                 Header("Rotating CD", 2);
@@ -46336,9 +46681,11 @@ using D2DX = SharpDX.DXGI;
                 Slider("Inner circle opacity", 0, 100, () => s.CdHubAlpha, value => s.CdHubAlpha = value, value => value + " %");
                 Slider("Shine / reflections", 0, 100, () => s.CdShineAlpha, value => s.CdShineAlpha = value, value => value + " %");
                 Slider("Edge rim", 0, 100, () => s.CdRimAlpha, value => s.CdRimAlpha = value, value => value + " %");
-                Radios(new[] { "No center knob", "Silver center knob", "Gold center knob" },
+                Radios(new[] { "No center knob", "Silver center knob", "Neumorphic center button" },
                     () => s.CdKnobStyle, index => s.CdKnobStyle = index);
                 Slider("Knob size", 5, 40, () => s.CdKnobSize, value => s.CdKnobSize = value, value => value + " %");
+				Slider("Knob transparency", 0, 100, () => s.CdKnobTransparency, value => s.CdKnobTransparency = value, value => value + " %");
+				ColorPicker("Neumorphic knob colour", () => s.CdKnobColorArgb, value => s.CdKnobColorArgb = value);
                 Check("Radial blur while spinning", () => s.CdBlurEnabled, value => s.CdBlurEnabled = value);
                 Slider("Blur intensity", 0, 100, () => s.CdBlurIntensity, value => s.CdBlurIntensity = value, value => value + " %");
                 Check("When stopped: turn upright and show a plain cover", () => s.CdCoverWhenStopped, value => s.CdCoverWhenStopped = value);
@@ -46524,6 +46871,58 @@ using D2DX = SharpDX.DXGI;
                 y += host.Height + S(4);
             }
 
+			private void ColorPicker(string title, Func<int> get, Action<int> set)
+			{
+				var label = new Label { Text = title, AutoSize = true, Left = Pad, Top = y };
+				var choose = new Button
+				{
+					Text = "Choose colour",
+					Left = Pad,
+					Top = y + S(18),
+					Width = S(130),
+					Height = S(26),
+					UseVisualStyleBackColor = false
+				};
+				var reset = new Button
+				{
+					Text = "Default",
+					Left = Pad + S(138),
+					Top = y + S(18),
+					Width = S(76),
+					Height = S(26),
+					UseVisualStyleBackColor = true
+				};
+				Action refresh = () =>
+				{
+					var value = get();
+					choose.BackColor = value == 0 ? Color.FromArgb(238, 238, 240) : Color.FromArgb(value);
+					choose.ForeColor = value != 0 && choose.BackColor.GetBrightness() < 0.5f ? Color.White : Color.Black;
+					reset.Enabled = value != 0;
+				};
+				choose.Click += (_, __) =>
+				{
+					var currentColor = get() == 0 ? Color.FromArgb(238, 238, 240) : Color.FromArgb(get());
+					using (var dialog = new ColorDialog { Color = currentColor, FullOpen = true })
+					{
+						if (dialog.ShowDialog(this) == DialogResult.OK)
+						{
+							Change(() => set(dialog.Color.ToArgb()));
+							refresh();
+						}
+					}
+				};
+				reset.Click += (_, __) =>
+				{
+					Change(() => set(0));
+					refresh();
+				};
+				current.Controls.Add(label);
+				current.Controls.Add(choose);
+				current.Controls.Add(reset);
+				refreshers.Add(refresh);
+				y += S(50);
+			}
+
             private static KeyValuePair<string, Action> Btn(string text, Action click)
             {
                 return new KeyValuePair<string, Action>(text, click);
@@ -46627,6 +47026,207 @@ using D2DX = SharpDX.DXGI;
             }
         }
 
+	// Knob art is cached at its render size and then only copied.
+    internal static class CenterKnobArt
+    {
+		private static readonly Bitmap silverSource = LoadSilverSource();
+        private static Bitmap cached;
+        private static int cachedStyle;
+		private static int cachedColorArgb;
+        private static float cachedRadius;
+
+		internal static void Draw(Graphics g, float cx, float cy, float radius, int style, Color knobColor, float opacity)
+        {
+			opacity = Math.Max(0f, Math.Min(1f, opacity));
+			if (opacity <= 0.001f) return;
+			var colorArgb = style == 2 ? knobColor.ToArgb() : 0;
+			if (cached == null || cachedStyle != style || cachedColorArgb != colorArgb || Math.Abs(cachedRadius - radius) > 0.25f)
+            {
+                if (cached != null) cached.Dispose();
+				cached = Render(radius, style, knobColor);
+                cachedStyle = style;
+				cachedColorArgb = colorArgb;
+                cachedRadius = radius;
+            }
+            var state = g.Save();
+            try
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+				var destination = new Rectangle((int)Math.Round(cx - cached.Width / 2f), (int)Math.Round(cy - cached.Height / 2f),
+					cached.Width, cached.Height);
+				if (opacity >= 0.999f)
+				{
+					g.DrawImage(cached, destination, new Rectangle(0, 0, cached.Width, cached.Height), GraphicsUnit.Pixel);
+				}
+				else
+				{
+					using (var attributes = new ImageAttributes())
+					{
+						attributes.SetColorMatrix(new ColorMatrix { Matrix33 = opacity }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+						g.DrawImage(cached, destination, 0, 0, cached.Width, cached.Height, GraphicsUnit.Pixel, attributes);
+					}
+				}
+            }
+            finally { g.Restore(state); }
+        }
+
+        // style 1 = brushed silver knob, style 2 = neumorphic button
+		internal static Bitmap Render(float radius, int style, Color knobColor)
+        {
+            var side = (int)Math.Ceiling(radius * 2.7f) | 1;
+			if (style == 1 && silverSource != null) return RenderSilver(radius, side);
+
+			if (style == 2 && knobColor.IsEmpty) knobColor = Color.FromArgb(238, 238, 240);
+            var pixels = new int[side * side];
+            var middle = (side - 1) / 2.0;
+            var shadowOffset = radius * (style == 2 ? 0.10 : 0.07);
+            var blur = Math.Max(2.0, radius * (style == 2 ? 0.22 : 0.16));
+            var noise = new double[side];
+            var random = new Random(7);
+            for (var i = 0; i < noise.Length; i++) noise[i] = random.NextDouble() * 2.0 - 1.0;
+
+            for (var y = 0; y < side; y++)
+            for (var x = 0; x < side; x++)
+            {
+                double dx = x - middle, dy = y - middle;
+                var d = Math.Sqrt(dx * dx + dy * dy);
+                double a = 0, r = 0, gr = 0, b = 0;   // premultiplied
+
+                // soft shadow towards the bottom right
+                var sd = Math.Sqrt((dx - shadowOffset) * (dx - shadowOffset) + (dy - shadowOffset) * (dy - shadowOffset));
+                var dark = Soft((radius + blur / 2 - sd) / blur) * (style == 2 ? 0.45 : 0.50);
+                Over(ref a, ref r, ref gr, ref b, 20, 22, 28, dark);
+                if (style == 2)
+                {
+                    // and a soft light towards the top left
+                    var ld = Math.Sqrt((dx + shadowOffset) * (dx + shadowOffset) + (dy + shadowOffset) * (dy + shadowOffset));
+                    Over(ref a, ref r, ref gr, ref b, 255, 255, 255, Soft((radius + blur / 2 - ld) / blur) * 0.85);
+                }
+
+                var cover = Clamp01(radius - d + 0.5);
+                if (cover > 0)
+                {
+                    // 1 on the side facing the light (top left), -1 opposite
+                    var light = d < 0.001 ? 0.0 : (-dx - dy) / (d * 1.41421356);
+                    var t = d / radius;
+                    double cr, cg, cb;
+                    if (style == 2)
+                    {
+                        var across = Clamp01(0.5 + (dx + dy) / (radius * 2.6));
+						var brightness = (238 - 30 * across) / 238.0;
+						if (t > 0.90) brightness += (16.0 / 238.0) * light * Clamp01((t - 0.90) / 0.10);
+						cr = knobColor.R * brightness;
+						cg = knobColor.G * brightness;
+						cb = knobColor.B * brightness;
+                    }
+                    else
+                    {
+                        double v;
+                        if (t > 0.89)
+                        {
+                            // bevelled outer ring
+                            v = 128 + 52 * light + 38 * Math.Sin((t - 0.89) / 0.11 * Math.PI);
+                        }
+                        else if (t > 0.855)
+                        {
+                            v = 82 - 26 * light;   // groove between ring and face
+                        }
+                        else
+                        {
+                            // brushed face: light and dark sectors, fine circles
+                            var angle = Math.Atan2(dy, dx);
+                            var ring = noise[Math.Min(side - 1, (int)d)] * (1 - d % 1) +
+                                noise[Math.Min(side - 1, (int)d + 1)] * (d % 1);
+                            v = 160 + 46 * Math.Cos(2 * (angle + 2.0)) + 18 * Math.Cos(angle + 2.3) + 6 * ring;
+                            v = 168 + (v - 168) * Clamp01(t * 6);
+                            var dot = Clamp01(radius * 0.035 - d + 0.5);
+                            v = v * (1 - dot) + 250 * dot;
+                        }
+                        cr = v - 3; cg = v; cb = v + 7;
+                    }
+					Over(ref a, ref r, ref gr, ref b, cr, cg, cb,
+						style == 2 ? cover * knobColor.A / 255.0 : cover);
+                }
+
+                pixels[y * side + x] = (Byte(a * 255) << 24) | (Byte(r) << 16) | (Byte(gr) << 8) | Byte(b);
+            }
+
+            var bitmap = new Bitmap(side, side, PixelFormat.Format32bppPArgb);
+            var data = bitmap.LockBits(new Rectangle(0, 0, side, side), System.Drawing.Imaging.ImageLockMode.WriteOnly,
+                PixelFormat.Format32bppPArgb);
+            try
+            {
+                for (var y = 0; y < side; y++)
+                    System.Runtime.InteropServices.Marshal.Copy(pixels, y * side,
+                        new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), side);
+            }
+            finally { bitmap.UnlockBits(data); }
+            return bitmap;
+        }
+
+		private static Bitmap LoadSilverSource()
+		{
+			try
+			{
+				using (var stream = typeof(CenterKnobArt).Assembly.GetManifestResourceStream("MusicBeePlugin.CdKnobReference.png"))
+				{
+					if (stream == null) return null;
+					using (var source = Image.FromStream(stream))
+					{
+						var crop = new Rectangle(15, 15, 130, 130);
+						if (source.Width < crop.Right || source.Height < crop.Bottom) return null;
+						var result = new Bitmap(crop.Width, crop.Height, PixelFormat.Format32bppPArgb);
+						using (var graphics = Graphics.FromImage(result))
+						using (var mask = new GraphicsPath())
+						{
+							graphics.Clear(Color.Transparent);
+							graphics.SmoothingMode = SmoothingMode.AntiAlias;
+							graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+							mask.AddEllipse(0.5f, 0.5f, crop.Width - 1f, crop.Height - 1f);
+							graphics.SetClip(mask);
+							graphics.DrawImage(source, new Rectangle(0, 0, crop.Width, crop.Height), crop, GraphicsUnit.Pixel);
+						}
+						return result;
+					}
+				}
+			}
+			catch
+			{
+				return null;
+			}
+		}
+
+		private static Bitmap RenderSilver(float radius, int side)
+		{
+			var bitmap = new Bitmap(side, side, PixelFormat.Format32bppPArgb);
+			using (var graphics = Graphics.FromImage(bitmap))
+			{
+				graphics.Clear(Color.Transparent);
+				graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+				graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+				var drawSide = radius * 2.2f;
+				var bounds = new RectangleF((side - drawSide) / 2f, (side - drawSide) / 2f, drawSide, drawSide);
+				graphics.DrawImage(silverSource, bounds, new Rectangle(0, 0, silverSource.Width, silverSource.Height), GraphicsUnit.Pixel);
+			}
+			return bitmap;
+		}
+
+        private static void Over(ref double a, ref double r, ref double g, ref double b,
+            double red, double green, double blue, double alpha)
+        {
+            var rest = 1 - alpha;
+            a = alpha + a * rest;
+            r = Math.Max(0, Math.Min(255, red)) * alpha + r * rest;
+            g = Math.Max(0, Math.Min(255, green)) * alpha + g * rest;
+            b = Math.Max(0, Math.Min(255, blue)) * alpha + b * rest;
+        }
+
+        private static double Clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+        private static double Soft(double v) { v = Clamp01(v); return v * v * (3 - 2 * v); }
+        private static int Byte(double v) { return (int)Math.Max(0, Math.Min(255, Math.Round(v))); }
+    }
+
     internal sealed class RotatingCdDisc : IDisposable
     {
         private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -46719,8 +47319,8 @@ using D2DX = SharpDX.DXGI;
             if (faceAlpha > 0.001f) DrawHub(g, cx, cy, diameter, settings, faceAlpha);
             DrawRim(g, cx, cy, diameter, settings.CdRimAlpha, opacity);
             if (faceAlpha > 0.001f) DrawShine(g, cx, cy, diameter, settings.CdShineAlpha, faceAlpha);
-            if (faceAlpha > 0.001f && settings.CdKnobStyle > 0)
-                DrawKnob(g, cx, cy, diameter, settings.CdKnobStyle, settings.CdKnobSize, faceAlpha);
+			var knobOpacity = playbackFade * (100 - Math.Max(0, Math.Min(100, settings.CdKnobTransparency))) / 100f;
+			DrawKnob(g, cx, cy, diameter, settings.CdKnobStyle, settings.CdKnobSize, settings.CdKnobColorArgb, knobOpacity);
         }
 
         public void DrawDirect2D(D2D.DeviceContextRenderTarget target, D2D.Factory factory,
@@ -46729,8 +47329,15 @@ using D2DX = SharpDX.DXGI;
             if (!settings.RotatingCdEnabled || artwork == null || diameter < 6f) return;
 
             Advance(settings);
+            pendingKnobX = cx;
+            pendingKnobY = cy;
+            pendingKnobDiameter = diameter;
+            pendingKnobStyle = settings.CdKnobStyle;
+            pendingKnobSize = settings.CdKnobSize;
+			pendingKnobColorArgb = settings.CdKnobColorArgb;
             EnsureDirect2DResources(target, factory, cx, cy, diameter);
             var opacity = Math.Max(0f, Math.Min(1f, settings.CdOpacity / 100f)) * playbackFade;
+			pendingKnobOpacity = playbackFade * (100 - Math.Max(0, Math.Min(100, settings.CdKnobTransparency))) / 100f;
             var faceAlpha = opacity * (1f - cover);
             var coverAlpha = opacity * cover;
             var outerRadius = diameter / 2f - 2f;
@@ -46807,8 +47414,6 @@ using D2DX = SharpDX.DXGI;
                     target.FillGeometry(direct2DShineTwo, direct2DBrush);
                 }
 
-                if (settings.CdKnobStyle > 0)
-                    DrawKnobDirect2D(target, cx, cy, diameter, settings.CdKnobStyle, settings.CdKnobSize, faceAlpha);
             }
         }
 
@@ -47030,26 +47635,6 @@ using D2DX = SharpDX.DXGI;
                 color.R / 255f, color.G / 255f, color.B / 255f, color.A / 255f);
         }
 
-        private void DrawKnobDirect2D(D2D.DeviceContextRenderTarget target, float cx, float cy,
-            float diameter, int style, int size, float opacity)
-        {
-            var radius = (diameter - 4f) * size / 200f;
-            if (radius < 3f) return;
-            var gold = style == 2;
-            SetDirect2DColor(Color.FromArgb((int)(100 * opacity), 0, 0, 0));
-            target.FillEllipse(new D2D.Ellipse(new D2DRaw.RawVector2(cx + 1f, cy + 2f), radius, radius), direct2DBrush);
-
-            var edge = gold ? Color.FromArgb(255, 92, 66, 28) : Color.FromArgb(255, 75, 78, 88);
-            var center = gold ? Color.FromArgb(255, 242, 211, 145) : Color.FromArgb(255, 238, 241, 245);
-            SetDirect2DColor(Color.FromArgb((int)(255 * opacity), edge));
-            target.FillEllipse(new D2D.Ellipse(new D2DRaw.RawVector2(cx, cy), radius, radius), direct2DBrush);
-            SetDirect2DColor(Color.FromArgb((int)(255 * opacity), center));
-            target.FillEllipse(new D2D.Ellipse(new D2DRaw.RawVector2(cx - radius * 0.12f, cy - radius * 0.12f),
-                radius * 0.72f, radius * 0.72f), direct2DBrush);
-            SetDirect2DColor(Color.FromArgb((int)(190 * opacity), 255, 255, 255));
-            target.DrawEllipse(new D2D.Ellipse(new D2DRaw.RawVector2(cx, cy), radius, radius), direct2DBrush, 1f);
-        }
-
         private void DisposeDirect2DGeometry()
         {
             if (direct2DRingGeometry != null) direct2DRingGeometry.Dispose();
@@ -47154,34 +47739,28 @@ using D2DX = SharpDX.DXGI;
             }
         }
 
-        private static void DrawKnob(Graphics g, float cx, float cy, float diameter, int style, int size, float opacity)
+		private static void DrawKnob(Graphics g, float cx, float cy, float diameter, int style, int size, int colorArgb, float opacity)
         {
             var radius = (diameter - 4f) * size / 200f;
-            if (radius < 3f) return;
-            var bounds = new RectangleF(cx - radius, cy - radius, radius * 2f, radius * 2f);
-            var gold = style == 2;
-            var center = Color.FromArgb((int)(255 * opacity), gold ? 242 : 238, gold ? 211 : 241, gold ? 145 : 245);
-            var edge = Color.FromArgb((int)(255 * opacity), gold ? 92 : 75, gold ? 66 : 78, gold ? 28 : 88);
-            using (var shadow = new SolidBrush(Color.FromArgb((int)(100 * opacity), 0, 0, 0)))
-            using (var path = new GraphicsPath())
-            {
-                path.AddEllipse(bounds.X + 1f, bounds.Y + 2f, bounds.Width, bounds.Height);
-                g.FillPath(shadow, path);
-            }
-            using (var path = new GraphicsPath())
-            {
-                path.AddEllipse(bounds);
-                using (var brush = new PathGradientBrush(path)
-                {
-                    CenterColor = center,
-                    SurroundColors = new[] { edge }
-                })
-                using (var pen = new Pen(Color.FromArgb((int)(190 * opacity), 255, 255, 255), 1f))
-                {
-                    g.FillEllipse(brush, bounds);
-                    g.DrawEllipse(pen, bounds);
-                }
-            }
+			if (style <= 0 || radius < 3f || opacity <= 0.001f) return;
+			var color = colorArgb == 0 ? Color.Empty : Color.FromArgb(colorArgb);
+			CenterKnobArt.Draw(g, cx, cy, radius, style, color, opacity);
+        }
+
+        // GPU drawing: the knob is added on top once Direct2D has finished the frame.
+        private float pendingKnobX, pendingKnobY, pendingKnobDiameter;
+		private int pendingKnobStyle, pendingKnobSize, pendingKnobColorArgb;
+		private float pendingKnobOpacity;
+
+        public void DrawPendingKnob(Graphics g)
+        {
+            if (pendingKnobStyle <= 0) return;
+			DrawKnob(g, pendingKnobX, pendingKnobY, pendingKnobDiameter, pendingKnobStyle, pendingKnobSize, pendingKnobColorArgb, pendingKnobOpacity);
+        }
+
+        public void ClearPendingKnob()
+        {
+            pendingKnobStyle = 0;
         }
 
         public void Dispose()
@@ -47364,7 +47943,8 @@ using D2DX = SharpDX.DXGI;
             spinStamp = now;
             if (settings.RadialSpin)
             {
-                var step = settings.RadialSpinSpeed * seconds * (float)(Math.PI / 180.0);
+				var playbackSpin = settings.FadeSpectrumOnPlayPause ? spectrumPlaybackFade : (playing ? 1f : 0f);
+				var step = settings.RadialSpinSpeed * playbackSpin * seconds * (float)(Math.PI / 180.0);
                 spinAngle += settings.RadialSpinClockwise ? step : -step;
                 var fullTurn = (float)(2.0 * Math.PI);
                 if (spinAngle > fullTurn) spinAngle -= fullTurn;
@@ -47554,6 +48134,11 @@ using D2DX = SharpDX.DXGI;
 
         public bool CanUseGpu { get { return !direct2DFailed; } }
 
+        public void DrawKnobOnTop(Graphics g)
+        {
+            rotatingCd.DrawPendingKnob(g);
+        }
+
         public void ResetGpuFailure()
         {
             direct2DFailed = false;
@@ -47574,6 +48159,7 @@ using D2DX = SharpDX.DXGI;
                 direct2DTarget.BindDeviceContext(dc, new D2DRaw.RawRectangle(0, 0, bounds.Width, bounds.Height));
                 direct2DTarget.AntialiasMode = D2D.AntialiasMode.PerPrimitive;
                 direct2DTarget.BeginDraw();
+                rotatingCd.ClearPendingKnob();
                 DrawRadialBarsDirect2D(bounds);
                 direct2DTarget.EndDraw();
                 return true;
@@ -47882,7 +48468,8 @@ using D2DX = SharpDX.DXGI;
             if (drawBars && (!settings.FadeSpectrumOnPlayPause || spectrumPlaybackFade > 0.001f))
             {
                 var colors = GetSpectrumColors();
-                using (var wedgeBrush = new SolidBrush(Color.White))
+                var batches = new Dictionary<int, System.Drawing.Drawing2D.GraphicsPath>();
+                try
                 {
                     for (int i = 0; i < totalBars; i++)
                     {
@@ -47905,9 +48492,21 @@ using D2DX = SharpDX.DXGI;
                         }
                         if (settings.FadeSpectrumOnPlayPause) level *= spectrumPlaybackFade;
 
-                        DrawWedgeBar(g, wedgeBrush, cx, cy, 2.0 * Math.PI * p + spinAngle, Math.PI / totalBars,
+                        AddWedgeBar(batches, cx, cy, 2.0 * Math.PI * p + spinAngle, Math.PI / totalBars,
                             innerRadius, maxLength, level, colors.Item1, colors.Item2, PlaybackFade);
                     }
+                    using (var wedgeBrush = new SolidBrush(Color.White))
+                    {
+                        foreach (var batch in batches)
+                        {
+                            wedgeBrush.Color = Color.FromArgb(batch.Key);
+                            g.FillPath(wedgeBrush, batch.Value);
+                        }
+                    }
+                }
+                finally
+                {
+                    foreach (var path in batches.Values) path.Dispose();
                 }
             }
 
@@ -47937,18 +48536,19 @@ using D2DX = SharpDX.DXGI;
         }
 
         // One bar of the radial look: a single wedge, or stacked pieces (like an LED meter).
-        private void DrawWedgeBar(Graphics g, SolidBrush brush, float cx, float cy, double angle, double halfStep,
-            float innerRadius, float maxLength, float level, Color tip, Color baseColor, float playbackFade)
+        private void AddWedgeBar(Dictionary<int, System.Drawing.Drawing2D.GraphicsPath> batches, float cx, float cy,
+            double angle, double halfStep, float innerRadius, float maxLength, float level, Color tip, Color baseColor,
+            float playbackFade)
         {
             var look = settings.RadialLook;
             var halfGap = Math.Max(0, settings.BarSpacing) / 2.0;
             if (!look.Segmented)
             {
                 var length = Math.Max(4f * playbackFade, maxLength * level);
-                var startRadius = innerRadius;
-                var endRadius = innerRadius + length;
-                brush.Color = MultiplyAlpha(LerpColor(baseColor, tip, level), playbackFade);
-                FillWedge(g, brush, cx, cy, angle, halfStep, halfGap, startRadius, endRadius);
+                // 64 colour steps, so that bars of nearly the same colour are filled together
+                var shade = (float)Math.Round(Math.Max(0f, Math.Min(1f, level)) * 63f) / 63f;
+                AddWedge(batches, MultiplyAlpha(LerpColor(baseColor, tip, shade), playbackFade),
+                    cx, cy, angle, halfStep, halfGap, innerRadius, innerRadius + length);
                 return;
             }
 
@@ -47962,9 +48562,23 @@ using D2DX = SharpDX.DXGI;
                 if (!PieceLit(k, lit)) continue;
 
                 var pieceStart = start + k * (pieceLength + gap);
-                brush.Color = MultiplyAlpha(LerpColor(baseColor, tip, (k + 1f) / count), playbackFade);
-                FillWedge(g, brush, cx, cy, angle, halfStep, halfGap, pieceStart, pieceStart + pieceLength);
+                AddWedge(batches, MultiplyAlpha(LerpColor(baseColor, tip, (k + 1f) / count), playbackFade),
+                    cx, cy, angle, halfStep, halfGap, pieceStart, pieceStart + pieceLength);
             }
+        }
+
+        private void AddWedge(Dictionary<int, System.Drawing.Drawing2D.GraphicsPath> batches, Color color, float cx, float cy,
+            double angle, double halfStep, double halfGap, double radiusFrom, double radiusTo)
+        {
+            if (GetWedgePoints(cx, cy, angle, halfStep, halfGap, radiusFrom, radiusTo, out var points) == 0) return;
+            System.Drawing.Drawing2D.GraphicsPath path;
+            var key = color.ToArgb();
+            if (!batches.TryGetValue(key, out path))
+            {
+                path = new System.Drawing.Drawing2D.GraphicsPath(System.Drawing.Drawing2D.FillMode.Winding);
+                batches[key] = path;
+            }
+            path.AddPolygon(points);
         }
 
         private static PointF WedgeCorner(float cx, float cy, double angle, double along, double sideways)
@@ -47984,13 +48598,6 @@ using D2DX = SharpDX.DXGI;
 
         // A ring segment whose two sides are parallel to the radial lines between the bars, moved inwards by half the gap:
         // the gap between neighbouring bars is equally wide everywhere, the bar itself gets wider towards the outside.
-        private void FillWedge(Graphics g, Brush brush, float cx, float cy, double angle, double halfStep,
-            double halfGap, double radiusFrom, double radiusTo)
-        {
-            var count = GetWedgePoints(cx, cy, angle, halfStep, halfGap, radiusFrom, radiusTo, out var points);
-            if (count > 0) g.FillPolygon(brush, points);
-        }
-
         private int GetWedgePoints(float cx, float cy, double angle, double halfStep,
             double halfGap, double radiusFrom, double radiusTo, out PointF[] points)
         {
@@ -48093,21 +48700,37 @@ using D2DX = SharpDX.DXGI;
             if (!Renderer.DrawFrameDirect2D(frameDc, bounds))
             {
                 using (var g = Graphics.FromImage(frame)) Renderer.PaintTo(g, bounds);
+                return;
             }
+            GdiFlush();
+            using (var g = Graphics.FromImage(frame)) Renderer.DrawKnobOnTop(g);
         }
 
         internal void DrawOnto(Graphics g, Rectangle bounds, int opacity)
         {
             if (frame == null) return;
-            if (opacity >= 100)
+            var state = g.Save();
+            try
             {
-                g.DrawImage(frame, bounds);
-                return;
+                if (bounds.Width == frame.Width && bounds.Height == frame.Height)
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                }
+                if (opacity >= 100)
+                {
+                    g.DrawImage(frame, bounds, new Rectangle(0, 0, frame.Width, frame.Height), GraphicsUnit.Pixel);
+                    return;
+                }
+                using (var attributes = new ImageAttributes())
+                {
+                    attributes.SetColorMatrix(new ColorMatrix { Matrix33 = Math.Max(20, opacity) / 100f });
+                    g.DrawImage(frame, bounds, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel, attributes);
+                }
             }
-            using (var attributes = new ImageAttributes())
+            finally
             {
-                attributes.SetColorMatrix(new ColorMatrix { Matrix33 = Math.Max(20, opacity) / 100f });
-                g.DrawImage(frame, bounds, 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel, attributes);
+                g.Restore(state);
             }
         }
 
@@ -48206,6 +48829,7 @@ using D2DX = SharpDX.DXGI;
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern IntPtr CreateDIBSection(IntPtr hdc, ref NativeBitmapInfo bitmapInfo, uint usage,
             out IntPtr bits, IntPtr section, uint offset);
+        [DllImport("gdi32.dll")] private static extern bool GdiFlush();
         [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr hdc);
         [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hDC, IntPtr hObject);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr hObject);
