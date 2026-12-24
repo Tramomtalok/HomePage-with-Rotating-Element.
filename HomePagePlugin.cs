@@ -3307,6 +3307,18 @@ internal static class HomePageSettings
 	internal const int MiniSecondsMax = 7;
 	internal const int MiniFadeMin = 0;
 	internal const int MiniFadeMax = 1256;
+	internal const int MiniNeumorphicDistanceMin = 2;
+	internal const int MiniNeumorphicDistanceMax = 30;
+	internal const int MiniNeumorphicStrengthMin = 10;
+	internal const int MiniNeumorphicStrengthMax = 100;
+	internal const int MiniNeumorphicInsideWidthMin = 2;
+	internal const int MiniNeumorphicInsideWidthMax = 150;
+	internal const int MiniNeumorphicInsideStrengthMin = 10;
+	internal const int MiniNeumorphicInsideStrengthMax = 100;
+	internal const int MiniNeumorphicBorderWidthMin = 0;
+	internal const int MiniNeumorphicBorderWidthMax = 30;
+	internal const int MiniCornerRadiusMin = 0;
+	internal const int MiniCornerRadiusMax = 200;
 	internal const int SpaceCount = 9;
 	internal const int TileMin = 0;
 	internal const int TileMax = 100;
@@ -3346,6 +3358,7 @@ internal static class HomePageSettings
 	// Length (width) of the Latest Added Album element, in percent of its default length.
 	internal static int LatestLengthPercent { get; private set; } = 100;
 	internal static bool LatestRoundedCorners { get; private set; } = true;
+	internal static bool AlbumWindowRoundedCover { get; private set; } = true;
 	internal const int NowPlayingSectionHeightMin = 180;
 	internal const int NowPlayingSectionHeightMax = 1000;
 	internal const int DefaultNowPlayingSectionHeight = 420;
@@ -3535,6 +3548,7 @@ internal static class HomePageSettings
 	internal static bool RotatingAbove { get; private set; }
 
 	internal static void SetRotatingOn(bool on) { RotatingOn = on; NotifyToggle(); }
+	internal static void ResetRotatingOnForStartup() { RotatingOn = false; }
 	internal static void SetShowRotatingButton(bool on) { ShowRotatingButton = on; Notify(true); }
 	internal static void SetRotatingButtonSize(int value) { RotatingButtonSizePercent = Clamp(value, 50, 200); Notify(true); }
 	internal static void SetRotatingIconPath(string path) { RotatingIconPath = (path ?? "").Replace('\r', ' ').Replace('\n', ' '); Notify(false); }
@@ -4236,6 +4250,17 @@ internal static class HomePageSettings
 	internal static bool MiniEnabled { get; private set; } = true;
 	internal static bool MiniCircle { get; private set; }
 	internal static bool MiniBorder { get; private set; }
+	internal static int MiniNeumorphicStyle { get; private set; }
+	internal static int MiniNeumorphicDistance { get; private set; } = 8;
+	internal static int MiniNeumorphicStrength { get; private set; } = 60;
+	internal static int MiniNeumorphicInsideWidth { get; private set; } = 24;
+	internal static int MiniNeumorphicInsideStrength { get; private set; } = 70;
+	internal static int MiniNeumorphicBorderWidth { get; private set; } = 6;
+	internal static int MiniNeumorphicBorderTopArgb { get; private set; } = Color.FromArgb(255, 240, 240, 240).ToArgb();
+	internal static int MiniNeumorphicBorderMiddleArgb { get; private set; } = Color.FromArgb(255, 226, 226, 226).ToArgb();
+	internal static bool MiniNeumorphicBorderMiddleEnabled { get; private set; }
+	internal static int MiniNeumorphicBorderBottomArgb { get; private set; } = Color.FromArgb(255, 212, 212, 212).ToArgb();
+	internal static int MiniCornerRadius { get; private set; } = 30;
 
 	internal static Point? MiniPosition { get; private set; }
 
@@ -4889,6 +4914,10 @@ internal static class HomePageSettings
 				{
 					LatestRoundedCorners = number != 0;
 				}
+				else if (key == "AlbumWindowRoundedCover" && isNumber)
+				{
+					AlbumWindowRoundedCover = number != 0;
+				}
 				else if (key == "TodaySongImage" && isNumber)
 				{
 					TodaySongImagePercent = Clamp(number, TodaySongImageMin, TodaySongImageMax);
@@ -4936,6 +4965,54 @@ internal static class HomePageSettings
 				else if (key == "MiniBorder" && isNumber)
 				{
 					MiniBorder = number != 0;
+				}
+				else if (key == "MiniNeumorphicBorder" && isNumber)
+				{
+					MiniNeumorphicStyle = number != 0 ? 1 : 0;
+				}
+				else if (key == "MiniNeumorphicStyle" && isNumber)
+				{
+					MiniNeumorphicStyle = Clamp(number, 0, 2);
+				}
+				else if (key == "MiniNeumorphicDistance" && isNumber)
+				{
+					MiniNeumorphicDistance = Clamp(number, MiniNeumorphicDistanceMin, MiniNeumorphicDistanceMax);
+				}
+				else if (key == "MiniNeumorphicStrength" && isNumber)
+				{
+					MiniNeumorphicStrength = Clamp(number, MiniNeumorphicStrengthMin, MiniNeumorphicStrengthMax);
+				}
+				else if (key == "MiniNeumorphicInsideWidth" && isNumber)
+				{
+					MiniNeumorphicInsideWidth = Clamp(number, MiniNeumorphicInsideWidthMin, MiniNeumorphicInsideWidthMax);
+				}
+				else if (key == "MiniNeumorphicInsideStrength" && isNumber)
+				{
+					MiniNeumorphicInsideStrength = Clamp(number, MiniNeumorphicInsideStrengthMin, MiniNeumorphicInsideStrengthMax);
+				}
+				else if (key == "MiniNeumorphicBorderWidth" && isNumber)
+				{
+					MiniNeumorphicBorderWidth = Clamp(number, MiniNeumorphicBorderWidthMin, MiniNeumorphicBorderWidthMax);
+				}
+				else if (key == "MiniNeumorphicBorderTopArgb" && isNumber)
+				{
+					MiniNeumorphicBorderTopArgb = number;
+				}
+				else if (key == "MiniNeumorphicBorderMiddleArgb" && isNumber)
+				{
+					MiniNeumorphicBorderMiddleArgb = number;
+				}
+				else if (key == "MiniNeumorphicBorderMiddleEnabled" && isNumber)
+				{
+					MiniNeumorphicBorderMiddleEnabled = number != 0;
+				}
+				else if (key == "MiniNeumorphicBorderBottomArgb" && isNumber)
+				{
+					MiniNeumorphicBorderBottomArgb = number;
+				}
+				else if (key == "MiniCornerRadius" && isNumber)
+				{
+					MiniCornerRadius = Clamp(number, MiniCornerRadiusMin, MiniCornerRadiusMax);
 				}
 				else if (key == "MiniSeconds" && isNumber)
 				{
@@ -5362,6 +5439,12 @@ internal static class HomePageSettings
 		Notify(false);
 	}
 
+	internal static void SetAlbumWindowRoundedCover(bool on)
+	{
+		AlbumWindowRoundedCover = on;
+		Notify(false);
+	}
+
 	internal static void SetNowPlayingSectionHeight(int value)
 	{
 		NowPlayingSectionHeight = Clamp(value, NowPlayingSectionHeightMin, NowPlayingSectionHeightMax);
@@ -5698,6 +5781,17 @@ internal static class HomePageSettings
 		RatingPromptButtonCoverGap = Clamp(RatingPromptButtonCoverGap, RatingPromptCoverGapMin, RatingPromptCoverGapMax);
 		MiniSeconds = Clamp(MiniSeconds, MiniSecondsMin, MiniSecondsMax);
 		MiniFadeMs = Clamp(MiniFadeMs, MiniFadeMin, MiniFadeMax);
+		MiniNeumorphicStyle = Clamp(MiniNeumorphicStyle, 0, 2);
+		MiniNeumorphicDistance = Clamp(MiniNeumorphicDistance, MiniNeumorphicDistanceMin, MiniNeumorphicDistanceMax);
+		MiniNeumorphicStrength = Clamp(MiniNeumorphicStrength, MiniNeumorphicStrengthMin, MiniNeumorphicStrengthMax);
+		MiniNeumorphicInsideWidth = Clamp(MiniNeumorphicInsideWidth, MiniNeumorphicInsideWidthMin, MiniNeumorphicInsideWidthMax);
+		MiniNeumorphicInsideStrength = Clamp(MiniNeumorphicInsideStrength, MiniNeumorphicInsideStrengthMin, MiniNeumorphicInsideStrengthMax);
+		MiniNeumorphicBorderWidth = Clamp(MiniNeumorphicBorderWidth, MiniNeumorphicBorderWidthMin, MiniNeumorphicBorderWidthMax);
+		MiniCornerRadius = Clamp(MiniCornerRadius, MiniCornerRadiusMin, MiniCornerRadiusMax);
+		if (MiniNeumorphicStyle != 0)
+		{
+			MiniBorder = false;
+		}
 	}
 
 	internal static void ResetAll()
@@ -5724,6 +5818,7 @@ internal static class HomePageSettings
 		TodaySongImagePercent = 100;
 		LatestLengthPercent = 100;
 		LatestRoundedCorners = true;
+		AlbumWindowRoundedCover = true;
 		NowPlayingSectionHeight = DefaultNowPlayingSectionHeight;
 		NowPlayingSectionSpacing = DefaultNowPlayingSectionSpacing;
 		LatestBgExtra = 0;
@@ -5901,6 +5996,17 @@ internal static class HomePageSettings
 		MiniEnabled = true;
 		MiniCircle = false;
 		MiniBorder = false;
+		MiniNeumorphicStyle = 0;
+		MiniNeumorphicDistance = 8;
+		MiniNeumorphicStrength = 60;
+		MiniNeumorphicInsideWidth = 24;
+		MiniNeumorphicInsideStrength = 70;
+		MiniNeumorphicBorderWidth = 6;
+		MiniNeumorphicBorderTopArgb = Color.FromArgb(255, 240, 240, 240).ToArgb();
+		MiniNeumorphicBorderMiddleArgb = Color.FromArgb(255, 226, 226, 226).ToArgb();
+		MiniNeumorphicBorderMiddleEnabled = false;
+		MiniNeumorphicBorderBottomArgb = Color.FromArgb(255, 212, 212, 212).ToArgb();
+		MiniCornerRadius = 30;
 		MiniPosition = null;
 		MiniSize = 0;
 		MiniSeconds = 10;
@@ -5939,6 +6045,75 @@ internal static class HomePageSettings
 	internal static void SetMiniBorder(bool on)
 	{
 		MiniBorder = on;
+		if (on)
+		{
+			MiniNeumorphicStyle = 0;
+		}
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicStyle(int style)
+	{
+		MiniNeumorphicStyle = Clamp(style, 0, 2);
+		if (MiniNeumorphicStyle != 0)
+		{
+			MiniBorder = false;
+		}
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicDistance(int distance)
+	{
+		MiniNeumorphicDistance = Clamp(distance, MiniNeumorphicDistanceMin, MiniNeumorphicDistanceMax);
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicStrength(int strength)
+	{
+		MiniNeumorphicStrength = Clamp(strength, MiniNeumorphicStrengthMin, MiniNeumorphicStrengthMax);
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicInsideWidth(int width)
+	{
+		MiniNeumorphicInsideWidth = Clamp(width, MiniNeumorphicInsideWidthMin, MiniNeumorphicInsideWidthMax);
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicInsideStrength(int strength)
+	{
+		MiniNeumorphicInsideStrength = Clamp(strength, MiniNeumorphicInsideStrengthMin, MiniNeumorphicInsideStrengthMax);
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicBorderWidth(int width)
+	{
+		MiniNeumorphicBorderWidth = Clamp(width, MiniNeumorphicBorderWidthMin, MiniNeumorphicBorderWidthMax);
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicBorderTop(int argb)
+	{
+		MiniNeumorphicBorderTopArgb = argb;
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicBorderMiddle(bool enabled, int argb)
+	{
+		MiniNeumorphicBorderMiddleEnabled = enabled;
+		MiniNeumorphicBorderMiddleArgb = argb;
+		Notify(false);
+	}
+
+	internal static void SetMiniNeumorphicBorderBottom(int argb)
+	{
+		MiniNeumorphicBorderBottomArgb = argb;
+		Notify(false);
+	}
+
+	internal static void SetMiniCornerRadius(int radius)
+	{
+		MiniCornerRadius = Clamp(radius, MiniCornerRadiusMin, MiniCornerRadiusMax);
 		Notify(false);
 	}
 
@@ -6034,6 +6209,7 @@ internal static class HomePageSettings
 			lines.Add("TopSongCount=" + TopSongCount.ToString(CultureInfo.InvariantCulture));
 			lines.Add("LatestLength=" + LatestLengthPercent.ToString(CultureInfo.InvariantCulture));
 			lines.Add("LatestRoundedCorners=" + (LatestRoundedCorners ? "1" : "0"));
+			lines.Add("AlbumWindowRoundedCover=" + (AlbumWindowRoundedCover ? "1" : "0"));
 			lines.Add("NowPlayingSectionHeight=" + NowPlayingSectionHeight.ToString(CultureInfo.InvariantCulture));
 			lines.Add("NowPlayingSectionSpacing=" + NowPlayingSectionSpacing.ToString(CultureInfo.InvariantCulture));
 			lines.Add("LatestBgHeight=" + LatestBgExtra.ToString(CultureInfo.InvariantCulture));
@@ -6228,6 +6404,18 @@ internal static class HomePageSettings
 			lines.Add("MiniPlayer=" + (MiniEnabled ? "1" : "0"));
 			lines.Add("MiniCircle=" + (MiniCircle ? "1" : "0"));
 			lines.Add("MiniBorder=" + (MiniBorder ? "1" : "0"));
+			lines.Add("MiniNeumorphicBorder=" + (MiniNeumorphicStyle != 0 ? "1" : "0"));
+			lines.Add("MiniNeumorphicStyle=" + MiniNeumorphicStyle.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicDistance=" + MiniNeumorphicDistance.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicStrength=" + MiniNeumorphicStrength.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicInsideWidth=" + MiniNeumorphicInsideWidth.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicInsideStrength=" + MiniNeumorphicInsideStrength.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicBorderWidth=" + MiniNeumorphicBorderWidth.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicBorderTopArgb=" + MiniNeumorphicBorderTopArgb.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicBorderMiddleArgb=" + MiniNeumorphicBorderMiddleArgb.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniNeumorphicBorderMiddleEnabled=" + (MiniNeumorphicBorderMiddleEnabled ? "1" : "0"));
+			lines.Add("MiniNeumorphicBorderBottomArgb=" + MiniNeumorphicBorderBottomArgb.ToString(CultureInfo.InvariantCulture));
+			lines.Add("MiniCornerRadius=" + MiniCornerRadius.ToString(CultureInfo.InvariantCulture));
 			lines.Add("MiniSize=" + MiniSize.ToString(CultureInfo.InvariantCulture));
 			lines.Add("MiniSeconds=" + MiniSeconds.ToString(CultureInfo.InvariantCulture));
 			lines.Add("MiniFade=" + MiniFadeMs.ToString(CultureInfo.InvariantCulture));
@@ -7269,7 +7457,7 @@ internal sealed class SettingsWindow : Form
 
 	private SettingsCard CartaoJanela(int x, int y, int largura)
 	{
-		SettingsCard cartao = NovoCartao(Idioma.T("Janela do álbum", "Album window"), x, y, largura, 16, S(46));
+		SettingsCard cartao = NovoCartao(Idioma.T("Janela do álbum", "Album window"), x, y, largura, 17, S(46));
 		Linha(cartao, 0, Idioma.T("Fonte do cabeçalho", "Header font size"), HomePageSettings.HeaderScaleMin, HomePageSettings.HeaderScaleMax, () => HomePageSettings.FontScalePercent, v => HomePageSettings.SetFontScalePercent(v), 100, "%");
 		Linha(cartao, 1, Idioma.T("Fonte das faixas", "Tracks font size"), HomePageSettings.TrackScaleMin, HomePageSettings.TrackScaleMax, () => HomePageSettings.TrackFontScalePercent, v => HomePageSettings.SetTrackFontScalePercent(v), 100, "%");
 		Linha(cartao, 2, Idioma.T("Tamanho dos ícones", "Icon size"), HomePageSettings.IconScaleMin, HomePageSettings.IconScaleMax, () => HomePageSettings.IconScalePercent, v => HomePageSettings.SetIconScalePercent(v), 100, "%");
@@ -7307,7 +7495,8 @@ internal sealed class SettingsWindow : Form
 			Idioma.T("Seminegrito", "Semi bold"),
 			Idioma.T("Negrito", "Bold")
 		}, () => HomePageSettings.TrackNameWeight, v => HomePageSettings.SetTrackNameWeight(v));
-		Button redefinir = Botao(Idioma.T("Redefinir tamanho e posição da janela", "Reset window size and position"), new Rectangle(S(16), S(36) + 16 * S(38) + S(4), largura - S(32), S(36)), (s, a) =>
+		Caixa(cartao, 16, Idioma.T("Cantos arredondados da capa", "Rounded cover corners"), () => HomePageSettings.AlbumWindowRoundedCover, v => HomePageSettings.SetAlbumWindowRoundedCover(v));
+		Button redefinir = Botao(Idioma.T("Redefinir tamanho e posição da janela", "Reset window size and position"), new Rectangle(S(16), S(36) + 17 * S(38) + S(4), largura - S(32), S(36)), (s, a) =>
 		{
 			HomePageSettings.ResetPopupBounds();
 			MiniPlayer.RedefinirPosicao();
@@ -7517,21 +7706,52 @@ internal sealed class SettingsWindow : Form
 
 	private SettingsCard CartaoMiniCapa(int x, int y, int largura)
 	{
-		SettingsCard cartao = NovoCartao(Idioma.T("Mini capa (aparece ao tocar uma música)", "Mini cover (pops up when a song plays)"), x, y, largura, 14, 0);
+		SettingsCard cartao = NovoCartao(Idioma.T("Mini capa (aparece ao tocar uma música)", "Mini cover (pops up when a song plays)"), x, y, largura, 24, 0);
 		Caixa(cartao, 0, Idioma.T("Mostrar a capa ao tocar uma música", "Show the cover when a song plays"), () => HomePageSettings.MiniEnabled, v => HomePageSettings.SetMiniEnabled(v));
 		Escolha(cartao, 1, Idioma.T("Posição da capa", "Cover position"), new string[3] { Idioma.T("Fixa no topo", "Pin on top"), Idioma.T("Só no MusicBee", "Only in MusicBee"), Idioma.T("Fixa no fundo", "Pin in background") }, () => HomePageSettings.MiniMode, v => HomePageSettings.SetMiniMode(v));
 		Linha(cartao, 2, Idioma.T("Tempo da capa na tela", "Cover display time"), HomePageSettings.MiniSecondsMin, HomePageSettings.MiniSecondsMax, () => HomePageSettings.MiniSeconds, v => HomePageSettings.SetMiniSeconds(v), 10, " s");
 		Linha(cartao, 3, Idioma.T("Tempo de fade (entrada e saída)", "Fade in / out time"), HomePageSettings.MiniFadeMin, HomePageSettings.MiniFadeMax, () => HomePageSettings.MiniFadeMs, v => HomePageSettings.SetMiniFade(v), 300, " ms");
 		Caixa(cartao, 4, Idioma.T("Capa circular", "Circular cover"), () => HomePageSettings.MiniCircle, v => HomePageSettings.SetMiniCircle(v));
 		Caixa(cartao, 5, Idioma.T("Contorno escuro", "Dark cover border"), () => HomePageSettings.MiniBorder, v => HomePageSettings.SetMiniBorder(v));
-		Caixa(cartao, 6, Idioma.T("Mostrar o botão da mini capa à esquerda da pesquisa", "Show the mini-cover toggle left of the search box"), () => HomePageSettings.ShowMiniCoverButton, v => HomePageSettings.SetShowMiniCoverButton(v));
-		Linha(cartao, 7, Idioma.T("Tamanho do botão da mini capa", "Mini-cover button size"), 50, 200, () => HomePageSettings.MiniCoverButtonSizePercent, v => HomePageSettings.SetMiniCoverButtonSize(v), 100, "%");
-		AdicionarSeletorIconeMini(cartao, 8);
-		Linha(cartao, 9, Idioma.T("Tamanho do ícone do botão", "Button icon size"), HomePageSettings.MiniToggleIconSizeMin, HomePageSettings.MiniToggleIconSizeMax, () => HomePageSettings.MiniToggleIconSizePercent, v => HomePageSettings.SetMiniToggleIconSize(v), 100, "%");
-		Linha(cartao, 10, Idioma.T("Deslocamento horizontal do ícone", "Icon horizontal offset"), HomePageSettings.MiniToggleIconOffsetMin, HomePageSettings.MiniToggleIconOffsetMax, () => HomePageSettings.MiniToggleIconOffsetX, v => HomePageSettings.SetMiniToggleIconOffset(false, v), 0, " px");
-		Linha(cartao, 11, Idioma.T("Deslocamento vertical do ícone", "Icon vertical offset"), HomePageSettings.MiniToggleIconOffsetMin, HomePageSettings.MiniToggleIconOffsetMax, () => HomePageSettings.MiniToggleIconOffsetY, v => HomePageSettings.SetMiniToggleIconOffset(true, v), 0, " px");
-		AdicionarCorAtivaMini(cartao, 12);
-		AdicionarCorIconeMini(cartao, 13);
+		Linha(cartao, 6, Idioma.T("Raio dos cantos (quando não circular)", "Corner radius (when not circular)"),
+			HomePageSettings.MiniCornerRadiusMin, HomePageSettings.MiniCornerRadiusMax,
+			() => HomePageSettings.MiniCornerRadius, v => HomePageSettings.SetMiniCornerRadius(v), 30, " px");
+		Escolha(cartao, 7, Idioma.T("Estilo neumórfico da capa", "Neumorphic cover style"),
+			new string[3] { Idioma.T("Plano", "Flat"), Idioma.T("Neumórfico", "Neumorphic"), Idioma.T("Neumórfico com sombra interna", "Neumorphic with inside shadow") },
+			() => HomePageSettings.MiniNeumorphicStyle, v => HomePageSettings.SetMiniNeumorphicStyle(v));
+		Linha(cartao, 8, Idioma.T("Distância da sombra neumórfica", "Neumorphic shadow distance"),
+			HomePageSettings.MiniNeumorphicDistanceMin, HomePageSettings.MiniNeumorphicDistanceMax,
+			() => HomePageSettings.MiniNeumorphicDistance, v => HomePageSettings.SetMiniNeumorphicDistance(v), 8, " px");
+		Linha(cartao, 9, Idioma.T("Intensidade da sombra neumórfica", "Neumorphic shadow strength"),
+			HomePageSettings.MiniNeumorphicStrengthMin, HomePageSettings.MiniNeumorphicStrengthMax,
+			() => HomePageSettings.MiniNeumorphicStrength, v => HomePageSettings.SetMiniNeumorphicStrength(v), 60, "%");
+		Linha(cartao, 10, Idioma.T("Largura da sombra interna", "Inside shadow width"),
+			HomePageSettings.MiniNeumorphicInsideWidthMin, HomePageSettings.MiniNeumorphicInsideWidthMax,
+			() => HomePageSettings.MiniNeumorphicInsideWidth, v => HomePageSettings.SetMiniNeumorphicInsideWidth(v), 24, " px");
+		Linha(cartao, 11, Idioma.T("Intensidade da sombra interna", "Inside shadow strength"),
+			HomePageSettings.MiniNeumorphicInsideStrengthMin, HomePageSettings.MiniNeumorphicInsideStrengthMax,
+			() => HomePageSettings.MiniNeumorphicInsideStrength, v => HomePageSettings.SetMiniNeumorphicInsideStrength(v), 70, "%");
+		Linha(cartao, 12, Idioma.T("Largura do contorno neumórfico", "Neumorphic border width"),
+			HomePageSettings.MiniNeumorphicBorderWidthMin, HomePageSettings.MiniNeumorphicBorderWidthMax,
+			() => HomePageSettings.MiniNeumorphicBorderWidth, v => HomePageSettings.SetMiniNeumorphicBorderWidth(v), 6, " px");
+		int corBordaSuperior = Color.FromArgb(255, 240, 240, 240).ToArgb();
+		int corBordaMeio = Color.FromArgb(255, 226, 226, 226).ToArgb();
+		int corBordaInferior = Color.FromArgb(255, 212, 212, 212).ToArgb();
+		AdicionarCorBotao(cartao, 13, Idioma.T("Cor superior do contorno", "Border top color"),
+			() => HomePageSettings.MiniNeumorphicBorderTopArgb, v => HomePageSettings.SetMiniNeumorphicBorderTop(v), corBordaSuperior);
+		LinhaCorGradiente(cartao, 14, Idioma.T("Cor central do contorno", "Border middle color"),
+			() => HomePageSettings.MiniNeumorphicBorderMiddleEnabled, () => HomePageSettings.MiniNeumorphicBorderMiddleArgb,
+			(enabled, argb) => HomePageSettings.SetMiniNeumorphicBorderMiddle(enabled, argb));
+		AdicionarCorBotao(cartao, 15, Idioma.T("Cor inferior do contorno", "Border bottom color"),
+			() => HomePageSettings.MiniNeumorphicBorderBottomArgb, v => HomePageSettings.SetMiniNeumorphicBorderBottom(v), corBordaInferior);
+		Caixa(cartao, 16, Idioma.T("Mostrar o botão da mini capa à esquerda da pesquisa", "Show the mini-cover toggle left of the search box"), () => HomePageSettings.ShowMiniCoverButton, v => HomePageSettings.SetShowMiniCoverButton(v));
+		Linha(cartao, 17, Idioma.T("Tamanho do botão da mini capa", "Mini-cover button size"), 50, 200, () => HomePageSettings.MiniCoverButtonSizePercent, v => HomePageSettings.SetMiniCoverButtonSize(v), 100, "%");
+		AdicionarSeletorIconeMini(cartao, 18);
+		Linha(cartao, 19, Idioma.T("Tamanho do ícone do botão", "Button icon size"), HomePageSettings.MiniToggleIconSizeMin, HomePageSettings.MiniToggleIconSizeMax, () => HomePageSettings.MiniToggleIconSizePercent, v => HomePageSettings.SetMiniToggleIconSize(v), 100, "%");
+		Linha(cartao, 20, Idioma.T("Deslocamento horizontal do ícone", "Icon horizontal offset"), HomePageSettings.MiniToggleIconOffsetMin, HomePageSettings.MiniToggleIconOffsetMax, () => HomePageSettings.MiniToggleIconOffsetX, v => HomePageSettings.SetMiniToggleIconOffset(false, v), 0, " px");
+		Linha(cartao, 21, Idioma.T("Deslocamento vertical do ícone", "Icon vertical offset"), HomePageSettings.MiniToggleIconOffsetMin, HomePageSettings.MiniToggleIconOffsetMax, () => HomePageSettings.MiniToggleIconOffsetY, v => HomePageSettings.SetMiniToggleIconOffset(true, v), 0, " px");
+		AdicionarCorAtivaMini(cartao, 22);
+		AdicionarCorIconeMini(cartao, 23);
 		return cartao;
 	}
 
@@ -8861,15 +9081,27 @@ internal class AlbumPopupForm : Form
 	// When true (window opened from the mini cover) clicking outside the window closes it.
 	internal bool FecharAoDesativar;
 
+	private bool JanelaFilhaAtiva()
+	{
+		for (Form proprietario = ActiveForm?.Owner; proprietario != null; proprietario = proprietario.Owner)
+		{
+			if (proprietario == this)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	protected override void OnDeactivate(EventArgs e)
 	{
 		base.OnDeactivate(e);
 		int transicao = Interlocked.Increment(ref transicaoAtivacao);
-		if (FecharAoDesativar && !IsDisposed && IsHandleCreated)
+		if (FecharAoDesativar && !JanelaFilhaAtiva() && !IsDisposed && IsHandleCreated)
 		{
 			BeginInvoke(new Action(() =>
 			{
-				if (!IsDisposed && transicao == transicaoAtivacao && FecharAoDesativar && ActiveForm != this)
+				if (!IsDisposed && transicao == transicaoAtivacao && FecharAoDesativar && ActiveForm != this && !JanelaFilhaAtiva())
 				{
 					Close();
 				}
@@ -9260,6 +9492,13 @@ internal sealed class MiniCapaForm : Form
 	private void AtualizarConfiguracao()
 	{
 		AplicarModo(janelaMusicBee);
+		Size tamanho = new Size(LadoSalvo() + 2 * Margem, LadoSalvo() + 2 * Margem);
+		if (ClientSize != tamanho)
+		{
+			Point capaNaTela = PointToScreen(new Point(Margem, Margem));
+			ClientSize = tamanho;
+			Location = new Point(capaNaTela.X - Margem, capaNaTela.Y - Margem);
+		}
 		Atualizar();
 	}
 
@@ -9318,7 +9557,15 @@ internal sealed class MiniCapaForm : Form
 	// Transparent margin around the cover that holds the soft shadow.
 	private int Margem
 	{
-		get { return (int)Math.Round(20 * DeviceDpi / 96.0); }
+		get
+		{
+			int escala = DeviceDpi;
+			int margemBase = (int)Math.Round(20 * escala / 96.0);
+			int distanciaSombra = HomePageSettings.MiniNeumorphicStyle != 0
+				? (int)Math.Round((HomePageSettings.MiniNeumorphicDistance + 8) * escala / 96.0)
+				: 0;
+			return Math.Max(margemBase, distanciaSombra);
+		}
 	}
 
 	private Rectangle RectCapa
@@ -9587,7 +9834,7 @@ internal sealed class MiniCapaForm : Form
 		{
 		float k = DeviceDpi / 96f;
 		Rectangle c = RectCapa;
-		int raio = Redondo.Raio(this);
+		int raio = (int)Math.Round(HomePageSettings.MiniCornerRadius * k);
 		using (Bitmap bitmap = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb))
 		{
 			using (Graphics g = Graphics.FromImage(bitmap))
@@ -9596,17 +9843,24 @@ internal sealed class MiniCapaForm : Form
 				g.InterpolationMode = InterpolationMode.HighQualityBicubic;
 				g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 				g.Clear(Color.Transparent);
-				if (HomePageSettings.MiniCircle)
+				if (HomePageSettings.MiniNeumorphicStyle == 0)
 				{
-					SombraCircular(g, c, k);
-				}
-				else
-				{
-					Redondo.SombraJanela(g, c, raio, k);
+					if (HomePageSettings.MiniCircle)
+					{
+						SombraCircular(g, c, k);
+					}
+					else
+					{
+						Redondo.SombraJanela(g, c, raio, k);
+					}
 				}
 				Rectangle areaArte = c;
 				int raioArte = raio;
-				if (HomePageSettings.MiniBorder)
+				if (HomePageSettings.MiniNeumorphicStyle != 0)
+				{
+					areaArte = DesenharBordaNeumorfica(g, c, raio, k, out raioArte);
+				}
+				else if (HomePageSettings.MiniBorder)
 				{
 					int larguraBorda = Math.Max(6, (int)Math.Round(c.Width * 0.04));
 					Rectangle fora = c;
@@ -9622,6 +9876,10 @@ internal sealed class MiniCapaForm : Form
 			using (GraphicsPath forma = CaminhoCapa(areaArte, raioArte))
 				{
 					DesenharImagemCapa(g, areaArte, forma);
+					if (HomePageSettings.MiniNeumorphicStyle == 2)
+					{
+						DesenharSombraInternaNeumorfica(g, areaArte, raioArte, k);
+					}
 					if (sobMouse)
 					{
 						using (SolidBrush brilho = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
@@ -9643,6 +9901,107 @@ internal sealed class MiniCapaForm : Form
 		finally
 		{
 			atualizando = false;
+		}
+	}
+
+	private Rectangle DesenharBordaNeumorfica(Graphics g, Rectangle capa, int raio, float escala, out int raioArte)
+	{
+		int espessura = Math.Min((int)Math.Round(HomePageSettings.MiniNeumorphicBorderWidth * escala),
+			Math.Max(0, Math.Min(capa.Width, capa.Height) / 2 - 1));
+		Rectangle areaArte = Rectangle.Inflate(capa, -espessura, -espessura);
+		raioArte = Math.Max(0, raio - espessura);
+		int distancia = Math.Max(1, (int)Math.Round(HomePageSettings.MiniNeumorphicDistance * escala));
+		Rectangle moldura = capa;
+		using (GraphicsPath forma = CaminhoCapa(moldura, raio))
+		{
+			DesenharSombraNeumorfica(g, moldura, raio, distancia, HomePageSettings.MiniNeumorphicStrength);
+			if (espessura > 0)
+			{
+				using (LinearGradientBrush face = new LinearGradientBrush(moldura,
+					Color.FromArgb(HomePageSettings.MiniNeumorphicBorderTopArgb),
+					Color.FromArgb(HomePageSettings.MiniNeumorphicBorderBottomArgb),
+					LinearGradientMode.Vertical))
+				{
+					if (HomePageSettings.MiniNeumorphicBorderMiddleEnabled)
+					{
+						face.InterpolationColors = new ColorBlend
+						{
+							Colors = new[]
+							{
+								Color.FromArgb(HomePageSettings.MiniNeumorphicBorderTopArgb),
+								Color.FromArgb(HomePageSettings.MiniNeumorphicBorderMiddleArgb),
+								Color.FromArgb(HomePageSettings.MiniNeumorphicBorderBottomArgb)
+							},
+							Positions = new[] { 0f, 0.5f, 1f }
+						};
+					}
+					g.FillPath(face, forma);
+				}
+			}
+		}
+		return areaArte;
+	}
+
+	private void DesenharSombraNeumorfica(Graphics g, Rectangle capa, int raio, int distancia, int intensidade)
+	{
+		int alfaBase = (int)Math.Round(intensidade * 1.8);
+		int camadas = Math.Max(1, distancia);
+		for (int i = 1; i <= camadas; i++)
+		{
+			Rectangle exterior = Rectangle.Inflate(capa, i, i);
+			Rectangle interior = Rectangle.Inflate(capa, i - 1, i - 1);
+			float desaparecimento = 1f - (i - 1f) / camadas;
+			int alfaClaro = Math.Max(1, Math.Min(220, (int)Math.Round(alfaBase * desaparecimento * desaparecimento)));
+			int alfaEscuro = Math.Max(1, Math.Min(220, (int)Math.Round(alfaClaro * 0.82f)));
+			using (GraphicsPath anel = new GraphicsPath(FillMode.Alternate))
+			using (GraphicsPath formaExterior = CaminhoCapa(exterior, raio + i))
+			using (GraphicsPath formaInterior = CaminhoCapa(interior, raio + i - 1))
+			using (LinearGradientBrush sombra = new LinearGradientBrush(exterior,
+				Color.FromArgb(alfaClaro, 255, 255, 255),
+				Color.FromArgb(alfaEscuro, 0, 0, 0),
+				LinearGradientMode.ForwardDiagonal))
+			{
+				anel.AddPath(formaExterior, false);
+				anel.AddPath(formaInterior, false);
+				g.FillPath(sombra, anel);
+			}
+		}
+	}
+
+	private void DesenharSombraInternaNeumorfica(Graphics g, Rectangle capa, int raio, float escala)
+	{
+		int distancia = Math.Max(2, (int)Math.Round(HomePageSettings.MiniNeumorphicInsideWidth * escala));
+		int camadas = Math.Max(3, Math.Min(12, HomePageSettings.MiniNeumorphicInsideWidth));
+		float passo = distancia / (float)camadas;
+		float intensidade = HomePageSettings.MiniNeumorphicInsideStrength / 100f;
+		int alpha = Math.Max(1, Math.Min(255, (int)Math.Round(255f * intensidade * 0.8f / camadas)));
+		Rectangle externo = Rectangle.Inflate(capa, distancia * 2 + 4, distancia * 2 + 4);
+		using (GraphicsPath recorte = CaminhoCapa(Rectangle.Inflate(capa, 1, 1), raio + 1))
+		using (SolidBrush sombra = new SolidBrush(Color.FromArgb(alpha, 40, 40, 45)))
+		{
+			GraphicsState estado = g.Save();
+			try
+			{
+				g.SetClip(recorte, CombineMode.Intersect);
+				for (int i = 1; i <= camadas; i++)
+				{
+					int deslocamento = Math.Max(1, (int)Math.Round(passo * i));
+					using (GraphicsPath areaSombreada = new GraphicsPath(FillMode.Alternate))
+					{
+						areaSombreada.AddRectangle(externo);
+						Rectangle deslocada = new Rectangle(capa.X + deslocamento, capa.Y + deslocamento, capa.Width, capa.Height);
+						using (GraphicsPath formaDeslocada = CaminhoCapa(deslocada, raio))
+						{
+							areaSombreada.AddPath(formaDeslocada, false);
+						}
+						g.FillPath(sombra, areaSombreada);
+					}
+				}
+			}
+			finally
+			{
+				g.Restore(estado);
+			}
 		}
 	}
 
@@ -10744,6 +11103,56 @@ internal static class MiniPlayer
 	{
 		contexto = ctx;
 		Diagnostico.Log("MiniPlayer: ready, ui context " + (ctx != null ? "found" : "missing"));
+	}
+
+	private static void FecharNaUi()
+	{
+		AlbumPopupForm janela = expandida;
+		MiniCapaForm capa = mini;
+		expandida = null;
+		mini = null;
+		try
+		{
+			if (janela != null && !janela.IsDisposed)
+			{
+				janela.Close();
+				if (!janela.IsDisposed)
+				{
+					janela.Dispose();
+				}
+			}
+		}
+		finally
+		{
+			if (capa != null && !capa.IsDisposed)
+			{
+				capa.Esconder();
+				capa.Dispose();
+			}
+		}
+	}
+
+	internal static void Encerrar()
+	{
+		Control dispatcher = mini != null && !mini.IsDisposed ? (Control)mini :
+			expandida != null && !expandida.IsDisposed ? expandida : null;
+		if (dispatcher != null && dispatcher.IsHandleCreated && dispatcher.InvokeRequired)
+		{
+			try
+			{
+				dispatcher.Invoke((Action)FecharNaUi);
+			}
+			catch (InvalidOperationException ex)
+			{
+				Diagnostico.Erro("mini player shutdown dispatch", ex);
+				FecharNaUi();
+			}
+		}
+		else
+		{
+			FecharNaUi();
+		}
+		contexto = null;
 	}
 
 	// Called when a song starts. Shows the cover for a few seconds (unless an album window is already open).
@@ -14103,6 +14512,8 @@ internal class PainelAlbum : Control
 
 	private const string Icones = "Segoe MDL2 Assets";
 
+	private static readonly Image IconeBotaoLetras = CarregarIconeBotaoLetras();
+
 	private const string IconeAleatorio = "\ue8b1";
 
 	private const string IconeMais = "\ue710";
@@ -15131,18 +15542,18 @@ internal class PainelAlbum : Control
 		g.SmoothingMode = SmoothingMode.AntiAlias;
 		if (Voltar != null)
 		{
-			// Small close button in the top right corner of the header tile (the margins around the tile are even).
-			int lado = E(18);
+			int lado = Math.Max(1, (int)Math.Round(E(18) * 1.1));
+			float escalaBotao = lado / (float)Math.Max(1, E(18));
 			rVoltar = new Rectangle(Width - E(14) - E(10) - lado, E(14) + E(10), lado, lado);
 			bool sobre = sobBotao == "voltar";
-			using (SolidBrush fundo = new SolidBrush(sobre ? Color.FromArgb(232, 17, 35) : Color.FromArgb(14, 0, 0, 0)))
+			using (SolidBrush fundo = new SolidBrush(sobre ? Color.FromArgb(232, 17, 35) : Color.FromArgb(24, 0, 0, 0)))
 			{
 				g.FillEllipse(fundo, rVoltar);
 			}
 			float cx = rVoltar.X + rVoltar.Width / 2f;
 			float cy = rVoltar.Y + rVoltar.Height / 2f;
-			float meio = E(3) + 0.3f * E(1);
-			using (Pen x = new Pen(sobre ? Color.White : Color.FromArgb(105, 60, 60, 60), Math.Max(1.4f, E(2) * 0.75f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+			float meio = (E(3) + 0.3f * E(1)) * escalaBotao;
+			using (Pen x = new Pen(sobre ? Color.White : Color.FromArgb(48, 48, 48), Math.Max(1.4f, E(2) * 0.75f * escalaBotao)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
 			{
 				g.DrawLine(x, cx - meio, cy - meio, cx + meio, cy + meio);
 				g.DrawLine(x, cx - meio, cy + meio, cx + meio, cy - meio);
@@ -15153,11 +15564,11 @@ internal class PainelAlbum : Control
 				rInfo = new Rectangle(rVoltar.X - E(8) - lado, rVoltar.Y, lado, lado);
 				bool sobreInfo = sobBotao == "info";
 				bool escuro = mostrarTags || sobreInfo;
-				using (SolidBrush fundoInfo = new SolidBrush(escuro ? Color.FromArgb(mostrarTags ? 74 : 60, mostrarTags ? 74 : 60, mostrarTags ? 74 : 60) : Color.FromArgb(14, 0, 0, 0)))
+				using (SolidBrush fundoInfo = new SolidBrush(escuro ? Color.FromArgb(mostrarTags ? 74 : 60, mostrarTags ? 74 : 60, mostrarTags ? 74 : 60) : Color.FromArgb(24, 0, 0, 0)))
 				{
 					g.FillEllipse(fundoInfo, rInfo);
 				}
-				Color glifo = escuro ? Color.White : Color.FromArgb(105, 60, 60, 60);
+				Color glifo = escuro ? Color.White : Color.FromArgb(48, 48, 48);
 				float ix = rInfo.X + rInfo.Width / 2f;
 				float iy = rInfo.Y + rInfo.Height / 2f;
 				float ponto = Math.Max(1.2f, rInfo.Width * 0.075f);
@@ -15165,17 +15576,19 @@ internal class PainelAlbum : Control
 				{
 					g.FillEllipse(pincelInfo, ix - ponto, iy - rInfo.Height * 0.24f - ponto, ponto * 2f, ponto * 2f);
 				}
-				using (Pen hastes = new Pen(glifo, Math.Max(1.5f, E(2) * 0.8f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+				using (Pen hastes = new Pen(glifo, Math.Max(1.5f, E(2) * 0.8f * escalaBotao)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
 				{
 					g.DrawLine(hastes, ix, iy - rInfo.Height * 0.06f, ix, iy + rInfo.Height * 0.26f);
 				}
 				rLyrics = new Rectangle(rInfo.X - E(6) - lado, rInfo.Y, lado, lado);
 				bool sobreLetras = sobBotao == "lyrics";
-				using (SolidBrush fundoLetras = new SolidBrush(mostrarLetras || sobreLetras ? Color.FromArgb(74, 74, 74) : Color.FromArgb(14, 0, 0, 0)))
+				using (SolidBrush fundoLetras = new SolidBrush(mostrarLetras || sobreLetras ? Color.FromArgb(74, 74, 74) : Color.FromArgb(24, 0, 0, 0)))
 				{
 					g.FillEllipse(fundoLetras, rLyrics);
 				}
-				TextRenderer.DrawText(g, "\ue8d2", fonteIcone, rLyrics, mostrarLetras || sobreLetras ? Color.White : Color.FromArgb(105, 60, 60, 60), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+				int margemIcone = Math.Max(1, (int)Math.Round(lado * 0.12));
+				Rectangle iconeLetras = Rectangle.Inflate(rLyrics, -margemIcone, -margemIcone);
+				DesenharIconeBotaoLetras(g, iconeLetras, mostrarLetras || sobreLetras ? Color.White : Color.FromArgb(48, 48, 48));
 			}
 		}
 		using (GraphicsPath borda = Redondo.Caminho(new Rectangle(1, 1, Width - 2, Height - 2), Math.Max(2, Redondo.RaioJanela(this) - 1)))
@@ -15184,6 +15597,49 @@ internal class PainelAlbum : Control
 			g.DrawPath(caneta, borda);
 		}
 		g.SmoothingMode = anterior;
+	}
+
+	private static Image CarregarIconeBotaoLetras()
+	{
+		try
+		{
+			using (Stream stream = typeof(PainelAlbum).Assembly.GetManifestResourceStream("MusicBeePlugin.SongLyricMusic.png"))
+			{
+				if (stream == null)
+				{
+					throw new InvalidOperationException("Embedded lyrics button icon was not found.");
+				}
+				using (Image imagem = Image.FromStream(stream))
+				{
+					return new Bitmap(imagem);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Diagnostico.Erro("album lyrics button icon", ex);
+			return null;
+		}
+	}
+
+	private static void DesenharIconeBotaoLetras(Graphics g, Rectangle bounds, Color tint)
+	{
+		if (IconeBotaoLetras == null || bounds.Width <= 0 || bounds.Height <= 0)
+		{
+			return;
+		}
+		using (ImageAttributes attributes = new ImageAttributes())
+		{
+			attributes.SetColorMatrix(new ColorMatrix(new[]
+			{
+				new[] { 0f, 0f, 0f, 0f, 0f },
+				new[] { 0f, 0f, 0f, 0f, 0f },
+				new[] { 0f, 0f, 0f, 0f, 0f },
+				new[] { 0f, 0f, 0f, 1f, 0f },
+				new[] { tint.R / 255f, tint.G / 255f, tint.B / 255f, 0f, 1f }
+			}));
+			g.DrawImage(IconeBotaoLetras, bounds, 0, 0, IconeBotaoLetras.Width, IconeBotaoLetras.Height, GraphicsUnit.Pixel, attributes);
+		}
 	}
 
 	protected override void WndProc(ref Message m)
@@ -15300,6 +15756,19 @@ internal class PainelAlbum : Control
 					}
 				}
 			}
+			else if (HomePageSettings.AlbumWindowRoundedCover)
+			{
+				Bitmap capaPronta = PainelInicio.CapaNoTamanho(album.Capa, rectangle.Size);
+				if (capaPronta != null)
+				{
+					using (TextureBrush pincelCapa = new TextureBrush(capaPronta, WrapMode.Clamp))
+					using (GraphicsPath capaArredondada = Redondo.Caminho(rectangle, E(12)))
+					{
+						pincelCapa.TranslateTransform(rectangle.X, rectangle.Y);
+						g.FillPath(pincelCapa, capaArredondada);
+					}
+				}
+			}
 			else
 			{
 				g.DrawImage(album.Capa, rectangle);
@@ -15314,6 +15783,13 @@ internal class PainelAlbum : Control
 				if (retratoArtista)
 				{
 					g.FillEllipse(val2, rectangle);
+				}
+				else if (HomePageSettings.AlbumWindowRoundedCover)
+				{
+					using (GraphicsPath capaArredondada = Redondo.Caminho(rectangle, E(12)))
+					{
+						g.FillPath(val2, capaArredondada);
+					}
 				}
 				else
 				{
@@ -17714,9 +18190,10 @@ internal class PainelInicio : Control
 		bool vuBesideToday = HomePageSettings.ShowVuPanel && vuRailAvailable;
 		int vuRailWidth = vuBesideToday ? vuOuterWidth + E(12) : 0;
 		int leftWidth = sidePanel ? contentWidth - sideWidth - sideGap - vuRailWidth : contentWidth;
-		int albumRowWidth = sidePanel
+		int layoutLeftWidth = sidePanel
 			? contentWidth - sideWidth - sideGap - (vuRailAvailable ? vuOuterWidth + E(12) : 0)
-			: contentWidth;
+			: leftWidth;
+		int albumRowWidth = sidePanel ? leftWidth : contentWidth;
 		int sideBottom = 0;
 		if (sidePanel)
 		{
@@ -17724,35 +18201,39 @@ internal class PainelInicio : Control
 			int todayY = y + todaySearchOffset;
 			painelHoje = new Rectangle(sideX - E(18), 0, Math.Max(1, Width - (sideX - E(18))), 0);
 			sideBottom = AddTodayPanel(sideX, todayY, sideWidth);
+			int vuY = vuRailAvailable ? todayY : sideBottom + E(14);
 			if (HomePageSettings.ShowVuPanel)
 			{
 				int vuX = vuBesideToday ? sideX + sideWidth + E(12) : sideX;
-				int vuY = vuBesideToday ? todayY : sideBottom + E(14);
 				painelVu = new Rectangle(vuX, vuY, vuOuterWidth, vuOuterHeight);
-				sideBottom = Math.Max(sideBottom, painelVu.Bottom);
 			}
+			sideBottom = Math.Max(sideBottom, vuY + vuOuterHeight);
 
 			int rowGap = E(HomePageSettings.Space(2));
-			if (hasLatest && hasSongs && leftWidth >= E(560))
+			if (hasLatest && hasSongs && layoutLeftWidth >= E(560))
 			{
 				int featureGap = E(HomePageSettings.Space(1));
 				int available = leftWidth - featureGap;
 				int latestWidth = (int)Math.Round(available * 0.55 * HomePageSettings.LatestLengthPercent / 100.0);
 				latestWidth = Math.Max(E(250), Math.Min(latestWidth, available - E(150)));
 				int songsWidth = available - latestWidth;
+				int layoutAvailable = layoutLeftWidth - featureGap;
+				int latestLayoutWidth = (int)Math.Round(layoutAvailable * 0.55 * HomePageSettings.LatestLengthPercent / 100.0);
+				latestLayoutWidth = Math.Max(E(250), Math.Min(latestLayoutWidth, layoutAvailable - E(150)));
+				int songsLayoutWidth = layoutAvailable - latestLayoutWidth;
 				if (latestWidth >= E(250) && songsWidth >= E(150))
 				{
 					int latestY = y + latestSearchOffset;
-					int latestHeight = AddHero(HomePageSettings.Latest, inicio.LatestAlbum, margin, latestY, latestWidth);
-					int songsHeight = AddTopSongs(margin + latestWidth + featureGap, y, songsWidth);
+					int latestHeight = AddHero(HomePageSettings.Latest, inicio.LatestAlbum, margin, latestY, latestWidth, latestLayoutWidth);
+					int songsHeight = AddTopSongs(margin + latestWidth + featureGap, y, songsWidth, songsLayoutWidth);
 					y = Math.Max(latestY + latestHeight, y + songsHeight) + E(HomePageSettings.Space(2));
 				}
 				else
 				{
 					int latestY = y + latestSearchOffset;
-					int heroHeight = AddHero(HomePageSettings.Latest, inicio.LatestAlbum, margin, latestY, LatestStackedWidth(leftWidth));
+					int heroHeight = AddHero(HomePageSettings.Latest, inicio.LatestAlbum, margin, latestY, LatestStackedWidth(leftWidth), LatestStackedWidth(layoutLeftWidth));
 					y = latestY + heroHeight + rowGap;
-					int trackHeight = AddTopSongs(margin, y, leftWidth);
+					int trackHeight = AddTopSongs(margin, y, leftWidth, layoutLeftWidth);
 					y += trackHeight + (trackHeight > 0 ? rowGap : 0);
 				}
 			}
@@ -17761,7 +18242,7 @@ internal class PainelInicio : Control
 				if (hasLatest)
 				{
 					int latestY = y + latestSearchOffset;
-					int heroHeight = AddHero(HomePageSettings.Latest, inicio.LatestAlbum, margin, latestY, LatestStackedWidth(leftWidth));
+					int heroHeight = AddHero(HomePageSettings.Latest, inicio.LatestAlbum, margin, latestY, LatestStackedWidth(leftWidth), LatestStackedWidth(layoutLeftWidth));
 					if (heroHeight > 0)
 					{
 						y = latestY + heroHeight + rowGap;
@@ -17769,7 +18250,7 @@ internal class PainelInicio : Control
 				}
 				if (hasSongs)
 				{
-					int trackHeight = AddTopSongs(margin, y, leftWidth);
+					int trackHeight = AddTopSongs(margin, y, leftWidth, layoutLeftWidth);
 					y += trackHeight + (trackHeight > 0 ? rowGap : 0);
 				}
 			}
@@ -17828,8 +18309,10 @@ internal class PainelInicio : Control
 		int columnGap = E(HomePageSettings.Gap(HomePageSettings.Albums));
 		int pairGap = E(HomePageSettings.Space(4));
 		int halfWidth = (albumRowWidth - pairGap) / 2;
+		int layoutAlbumRowWidth = sidePanel ? layoutLeftWidth : contentWidth;
+		int layoutHalfWidth = (layoutAlbumRowWidth - pairGap) / 2;
 		int actualPairGap = leftWidth - halfWidth * 2;
-		bool pairFits = halfWidth >= G(HomePageSettings.Albums, 190) * 2 + columnGap;
+		bool pairFits = layoutHalfWidth >= G(HomePageSettings.Albums, 190) * 2 + columnGap;
 		for (int s = 0; s < inicio.Secoes.Count; s++)
 		{
 			Secao seco = inicio.Secoes[s];
@@ -17837,19 +18320,22 @@ internal class PainelInicio : Control
 			if (sideBySide)
 			{
 				// One row split in two: recently added on the left, top albums on the right.
-				int leftHeight = AddSecao(seco, margin, y, halfWidth, columnGap, 1);
-				int rightHeight = AddSecao(inicio.Secoes[s + 1], margin + halfWidth + actualPairGap, y, halfWidth, columnGap, 1);
+				int leftHeight = AddSecao(seco, margin, y, halfWidth, columnGap, 1, layoutHalfWidth);
+				int rightHeight = AddSecao(inicio.Secoes[s + 1], margin + halfWidth + actualPairGap, y, halfWidth, columnGap, 1, layoutHalfWidth);
 				y += Math.Max(leftHeight, rightHeight);
 				s++;
 			}
 			else
 			{
-				y += AddSecao(seco, margin, y, leftWidth, columnGap, 2);
+				y += AddSecao(seco, margin, y, leftWidth, columnGap, 2, layoutLeftWidth);
 			}
 		}
-		if (!sidePanel && HomePageSettings.ShowVuPanel)
+		if (!sidePanel)
 		{
-			painelVu = new Rectangle(margin, y, vuOuterWidth, vuOuterHeight);
+			if (HomePageSettings.ShowVuPanel)
+			{
+				painelVu = new Rectangle(margin, y, vuOuterWidth, vuOuterHeight);
+			}
 			y += vuOuterHeight + E(HomePageSettings.Space(2));
 		}
 
@@ -17884,7 +18370,7 @@ internal class PainelInicio : Control
 	}
 
 	// Adds a titled row of album cards inside [x, x + width) and returns the vertical space it uses.
-	private int AddSecao(Secao secao, int x, int y, int width, int columnGap, int minColumns)
+	private int AddSecao(Secao secao, int x, int y, int width, int columnGap, int minColumns, int layoutWidth = 0)
 	{
 		int el = HomePageSettings.Albums;
 		titulos.Add(new TituloSecao
@@ -17902,14 +18388,22 @@ internal class PainelInicio : Control
 			titulos[titulos.Count - 1].Width = Math.Max(1, width - ladoSortear - E(6));
 		}
 		int top = y + FH(el, 48);
-		int columns = Math.Max(minColumns, (width + columnGap) / (G(el, 190) + columnGap));
-		int cardWidth = (width - columnGap * (columns - 1)) / columns;
+		int sizingWidth = layoutWidth > 0 ? layoutWidth : width;
+		int columns = Math.Max(minColumns, (sizingWidth + columnGap) / (G(el, 190) + columnGap));
+		int cardWidth = (sizingWidth - columnGap * (columns - 1)) / columns;
 		int count = Math.Min(columns, secao.Cartoes.Count);
+		int firstCardX = x;
+		int cardSpacing = columnGap;
+		if (width > sizingWidth && count > 0)
+		{
+			cardSpacing = Math.Max(0, (width - cardWidth * count) / (count + 1));
+			firstCardX += cardSpacing;
+		}
 		int margin = E(12);
 		int playSize = PlayPx(el, G(el, 48));
 		for (int j = 0; j < count; j++)
 		{
-			Rectangle box = new Rectangle(x + j * (cardWidth + columnGap), top, cardWidth, cardWidth + TextoSecao(el));
+			Rectangle box = new Rectangle(firstCardX + j * (cardWidth + cardSpacing), top, cardWidth, cardWidth + TextoSecao(el));
 			Rectangle cover = new Rectangle(box.X + margin, box.Y + margin, cardWidth - margin * 2, cardWidth - margin * 2);
 			areas.Add(new Area
 			{
@@ -18014,7 +18508,7 @@ internal class PainelInicio : Control
 
 	// A single big cover card. When titulo is null the section title is added by the caller.
 	// Wide "hero" banner (big cover with shadow on the left, label + huge title + details on the right).
-	private int AddHero(int el, Cartao cartao, int x, int y, int width)
+	private int AddHero(int el, Cartao cartao, int x, int y, int width, int coverSizingWidth = 0)
 	{
 		if (cartao == null || width <= 0)
 		{
@@ -18024,7 +18518,8 @@ internal class PainelInicio : Control
 		// hover background. Cap the inset on narrow panels so artwork and text retain room.
 		// Same inner margin as the album cards (12 px), so the hero cover shares their left edge.
 		int pad = E(12);
-		int cover = Math.Max(E(96), Math.Min(G(el, 230), Math.Min(Math.Max(E(96), (width - pad * 2) / 2), E(560))));
+		int coverWidth = coverSizingWidth > 0 ? coverSizingWidth : width;
+		int cover = Math.Max(E(96), Math.Min(G(el, 230), Math.Min(Math.Max(E(96), (coverWidth - pad * 2) / 2), E(560))));
 		// Background height setting: the tile grows (or shrinks) while the cover keeps its size and stays centered.
 		int extraFundo = Math.Max(-pad * 2, E(HomePageSettings.LatestBgExtra));
 		Rectangle capa = new Rectangle(x + pad, y + pad + extraFundo / 2, cover, cover);
@@ -18179,7 +18674,7 @@ internal class PainelInicio : Control
 		return FH(el, 44) + cardBounds.Height;
 	}
 
-	private int AddTopSongs(int x, int titleY, int width)
+	private int AddTopSongs(int x, int titleY, int width, int layoutWidth = 0)
 	{
 		int el = HomePageSettings.TopSongs;
 		if (inicio.TopSongs.Count == 0 || width <= 0)
@@ -18204,7 +18699,8 @@ internal class PainelInicio : Control
 		// Keep cards readable in a narrower first-row column. The user setting is
 		// honored whenever its requested number of columns fits the available width.
 		int minimumCardWidth = E(150);
-		int maximumColumnsForWidth = Math.Max(1, (width + columnGap) / (minimumCardWidth + columnGap));
+		int sizingWidth = layoutWidth > 0 ? layoutWidth : width;
+		int maximumColumnsForWidth = Math.Max(1, (sizingWidth + columnGap) / (minimumCardWidth + columnGap));
 		columns = Math.Min(columns, maximumColumnsForWidth);
 		int cardWidth = Math.Max(1, (width - columnGap * (columns - 1)) / columns);
 		int cardHeight = Math.Max(G(el, 60), F(el, 25) + F(el, 20) + E(10));
@@ -18956,7 +19452,7 @@ internal class PainelInicio : Control
 	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Image, Dictionary<Size, Bitmap>> capasProntas =
 		new System.Runtime.CompilerServices.ConditionalWeakTable<Image, Dictionary<Size, Bitmap>>();
 
-	private static Bitmap CapaNoTamanho(Image origem, Size tamanho)
+	internal static Bitmap CapaNoTamanho(Image origem, Size tamanho)
 	{
 		if (tamanho.Width <= 0 || tamanho.Height <= 0)
 		{
@@ -22838,6 +23334,7 @@ public partial class Plugin
 		mbApiInterface = default;
 		mbApiInterface.Initialise(apiInterfacePtr);
 		HomePageSettings.Load(mbApiInterface.Setting_GetPersistentStoragePath());
+		HomePageSettings.ResetRotatingOnForStartup();
 		InitializeVuSettings(mbApiInterface.Setting_GetPersistentStoragePath());
 		Diagnostico.Iniciar("Home", mbApiInterface.Setting_GetPersistentStoragePath());
 		nowPlayingSection = new NowPlayingSectionPlugin();
@@ -22897,6 +23394,7 @@ public partial class Plugin
 	public void Close(PluginCloseReason reason)
 	{
 		Diagnostico.Log("Close: " + reason);
+		MiniPlayer.Encerrar();
 		nowPlayingSection?.Close((NowPlayingSectionPlugin.PluginCloseReason)(int)reason);
 		nowPlayingSection = null;
 		ShutdownVu();
@@ -22907,6 +23405,7 @@ public partial class Plugin
 
 	public void Uninstall()
 	{
+		MiniPlayer.Encerrar();
 		nowPlayingSection?.Uninstall();
 		ShutdownVu();
 		RatingPrompt.Encerrar();
@@ -33782,8 +34281,10 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
 
             string url = null;
             try { url = _api.NowPlaying_GetFileUrl(); } catch { }
-            bool newTrack = url != _trackUrl;
-            _trackUrl = url;
+            bool hasTrack = !string.IsNullOrWhiteSpace(url);
+            bool newTrack = hasTrack && url != _trackUrl;
+            if (hasTrack)
+                _trackUrl = url;
 
             if (newTrack)
             {
@@ -33797,7 +34298,7 @@ using static MusicBeePlugin.Nowplayingsection.NowPlayingSectionPlugin;
                     _embeddedArtwork = null;
                 }
             }
-            if (newTrack || refreshArtwork || !_artworkResolved)
+            if (hasTrack && (newTrack || refreshArtwork || !_artworkResolved))
             {
                 _artworkPath = GetArtworkPath();
                 if (refreshArtwork)
@@ -45621,6 +46122,9 @@ using D2DX = SharpDX.DXGI;
     {
         private static RotatingElementHost instance;
         private static ResolveEventHandler dependencyResolver;
+        private static string pluginDirectory;
+        private static string dependencyDirectory;
+        private static string legacyDependencyDirectory;
         private static string dataDirectory;
 
         private readonly Plugin.MusicBeeApiInterface mbApi;
@@ -45650,7 +46154,7 @@ using D2DX = SharpDX.DXGI;
         internal static void Start(Plugin.MusicBeeApiInterface api, SynchronizationContext context)
         {
             Stop();
-            ConfigureDependencyResolver();
+            ConfigureDependencyResolver(api);
             instance = new RotatingElementHost(api, context);
             HomePageSettings.Changed += instance.OnHomePageSettingsChanged;
             instance.Post(instance.Sync);
@@ -45808,6 +46312,7 @@ using D2DX = SharpDX.DXGI;
             try
             {
                 frame = new ElementFrame(mbApi, settings);
+                frame.Renderer.SetPlaying(isPlaying);
                 timer = new System.Windows.Forms.Timer { Interval = FrameInterval };
                 timer.Tick += (_, __) => Tick();
                 timer.Start();
@@ -45862,7 +46367,7 @@ using D2DX = SharpDX.DXGI;
         {
             get
             {
-                return !isPlaying && !(settings.RadialSpin && !settings.FadeSpectrumOnPlayPause)
+                return !isPlaying && frame != null && frame.Renderer.PlaybackFadeComplete
                     && unchecked(Environment.TickCount - activeUntil) > 0;
             }
         }
@@ -45871,6 +46376,7 @@ using D2DX = SharpDX.DXGI;
         private void Tick()
         {
             if (ticking || timer == null || frame == null) return;
+            UpdatePlaybackState();
             ticking = true;
             try
             {
@@ -46096,9 +46602,11 @@ using D2DX = SharpDX.DXGI;
         {
             try
             {
-                isPlaying = mbApi.Player_GetPlayState != null
+                var playbackIsActive = mbApi.Player_GetPlayState != null
                     && mbApi.Player_GetPlayState() == Plugin.PlayState.Playing;
-                if (frame != null) frame.Renderer.SetPlaying(isPlaying);
+                if (isPlaying == playbackIsActive) return;
+                isPlaying = playbackIsActive;
+                if (frame != null) frame.Renderer.SetPlaying(playbackIsActive);
                 KeepActive();
             }
             catch (Exception ex)
@@ -46128,6 +46636,7 @@ using D2DX = SharpDX.DXGI;
                 PluginLog.Write("CD artwork", ex);
             }
 
+            if (sequence != trackSequence || frame == null) return;
             currentArtwork = artwork;
             frame.Renderer.SetArtwork(currentArtwork);
             KeepActive();
@@ -46141,16 +46650,61 @@ using D2DX = SharpDX.DXGI;
         }
 
         // ---- settings -----------------------------------------------------------------------------
-        private static void ConfigureDependencyResolver()
+        private static void ConfigureDependencyResolver(Plugin.MusicBeeApiInterface api)
         {
             var assemblyLocation = typeof(Plugin).Assembly.Location;
-            var pluginDirectory = string.IsNullOrEmpty(assemblyLocation) ? null : Path.GetDirectoryName(assemblyLocation);
-            if (string.IsNullOrEmpty(pluginDirectory)) return;
+            pluginDirectory = string.IsNullOrEmpty(assemblyLocation) ? null : Path.GetDirectoryName(assemblyLocation);
+            legacyDependencyDirectory = string.IsNullOrEmpty(pluginDirectory) ? null :
+                Path.Combine(pluginDirectory, "HomePage Plugin", "RotatingElement");
+            dependencyDirectory = null;
+            dataDirectory = null;
+            PluginLog.FilePath = null;
 
-            dataDirectory = Path.Combine(pluginDirectory, "HomePage Plugin", "RotatingElement");
+            try
+            {
+                var storagePath = api.Setting_GetPersistentStoragePath == null
+                    ? null
+                    : api.Setting_GetPersistentStoragePath();
+                if (!string.IsNullOrEmpty(storagePath))
+                {
+                    dataDirectory = Path.Combine(PastaDados.De(storagePath), "RotatingElement");
+                    dependencyDirectory = dataDirectory;
+                    PluginLog.FilePath = Path.Combine(dataDirectory, "RotatingElementPlugin-log.txt");
+                    PrepareDependencyFiles();
+                }
+            }
+            catch (Exception ex)
+            {
+                PluginLog.Write("prepare Rotating Element dependencies", ex);
+            }
+
+            if (string.IsNullOrEmpty(dependencyDirectory)) return;
             if (dependencyResolver != null) AppDomain.CurrentDomain.AssemblyResolve -= dependencyResolver;
             dependencyResolver = ResolveDependency;
             AppDomain.CurrentDomain.AssemblyResolve += dependencyResolver;
+        }
+
+        private static void PrepareDependencyFiles()
+        {
+            Directory.CreateDirectory(dependencyDirectory);
+            var dependencyNames = new[] { "SharpDX.dll", "SharpDX.Direct2D1.dll", "SharpDX.DXGI.dll" };
+            var assembly = typeof(Plugin).Assembly;
+
+            foreach (var dependencyName in dependencyNames)
+            {
+                var destination = Path.Combine(dependencyDirectory, dependencyName);
+                var resourceName = "MusicBeePlugin.RotatingElement." + dependencyName;
+                using (var resource = assembly.GetManifestResourceStream(resourceName))
+                {
+                    if (resource == null)
+                        throw new FileNotFoundException("Embedded Rotating Element dependency was not found: " + resourceName,
+                            resourceName);
+                    using (var output = File.Create(destination))
+                        resource.CopyTo(output);
+                }
+            }
+
+            PluginLog.Info("rotating element dependencies folder: " + dependencyDirectory);
         }
 
         private static Assembly ResolveDependency(object sender, ResolveEventArgs args)
@@ -46159,7 +46713,7 @@ using D2DX = SharpDX.DXGI;
             if (name != "SharpDX" && name != "SharpDX.Direct2D1" && name != "SharpDX.DXGI")
                 return null;
 
-            var path = Path.Combine(dataDirectory ?? string.Empty, name + ".dll");
+            var path = Path.Combine(dependencyDirectory ?? string.Empty, name + ".dll");
             return File.Exists(path) ? Assembly.LoadFrom(path) : null;
         }
 
@@ -46189,6 +46743,8 @@ using D2DX = SharpDX.DXGI;
                     ? null
                     : mbApi.Setting_GetPersistentStoragePath();
 
+                if (!string.IsNullOrEmpty(storagePath))
+                    dataDirectory = Path.Combine(PastaDados.De(storagePath), "RotatingElement");
                 var settingsDirectory = dataDirectory;
                 if (!string.IsNullOrEmpty(settingsDirectory))
                 {
@@ -46217,20 +46773,20 @@ using D2DX = SharpDX.DXGI;
                 {
                     var previousSettings = Path.Combine(storagePath, "RotatingElementPlugin-settings.ini");
                     var legacySettings = Path.Combine(storagePath, "SpectrumRoundPlugin-settings.ini");
+                    var previousEmbeddedSettings = string.IsNullOrEmpty(legacyDependencyDirectory) ? null :
+                        Path.Combine(legacyDependencyDirectory, "RotatingElementPlugin-settings.ini");
                     // settings of the former stand-alone plugin (Plugins\RotatingElement)
-                    var standAlone = string.IsNullOrEmpty(dataDirectory) ? null : Path.Combine(
-                        Path.GetDirectoryName(Path.GetDirectoryName(dataDirectory)), "RotatingElement", "RotatingElementPlugin-settings.ini");
-                    if (standAlone != null && File.Exists(standAlone)) settingsToLoad = standAlone;
+                    var standAlone = string.IsNullOrEmpty(pluginDirectory) ? null : Path.Combine(
+                        pluginDirectory, "RotatingElement", "RotatingElementPlugin-settings.ini");
+                    if (previousEmbeddedSettings != null && File.Exists(previousEmbeddedSettings)) settingsToLoad = previousEmbeddedSettings;
+                    else if (standAlone != null && File.Exists(standAlone)) settingsToLoad = standAlone;
                     else if (File.Exists(previousSettings)) settingsToLoad = previousSettings;
                     else if (File.Exists(legacySettings)) settingsToLoad = legacySettings;
                 }
 
                 if (settingsToLoad == null)
                 {
-                    var importedLegacyDiscFile = LoadLegacyCdSettings(settingsDirectory);
-                    if (!importedLegacyDiscFile && !string.IsNullOrEmpty(storagePath)
-                        && !string.Equals(storagePath, settingsDirectory, StringComparison.OrdinalIgnoreCase))
-                        importedLegacyDiscFile = LoadLegacyCdSettings(storagePath);
+                    var importedLegacyDiscFile = LoadLegacyCdSettingsFromLocations(settingsDirectory, storagePath);
                     if (importedLegacyDiscFile) SaveSettings();
                     return;
                 }
@@ -46338,18 +46894,34 @@ using D2DX = SharpDX.DXGI;
                 settings.RadialLook.Clamp();
                 var importedLegacyCdSettings = false;
                 if (!hasRotatingCdSettings)
-                {
-                    importedLegacyCdSettings = LoadLegacyCdSettings(settingsDirectory);
-                    if (!importedLegacyCdSettings && !string.IsNullOrEmpty(storagePath)
-                        && !string.Equals(storagePath, settingsDirectory, StringComparison.OrdinalIgnoreCase))
-                        importedLegacyCdSettings = LoadLegacyCdSettings(storagePath);
-                }
+                    importedLegacyCdSettings = LoadLegacyCdSettingsFromLocations(settingsDirectory, storagePath);
                 if (!string.Equals(settingsToLoad, settingsFilePath, StringComparison.Ordinal) || importedLegacyCdSettings) SaveSettings();
             }
             catch (Exception ex)
             {
                 PluginLog.Write("load settings", ex);
             }
+        }
+
+        private bool LoadLegacyCdSettingsFromLocations(string settingsDirectory, string storagePath)
+        {
+            if (!string.IsNullOrEmpty(settingsDirectory) && LoadLegacyCdSettings(settingsDirectory))
+                return true;
+            if (!string.IsNullOrEmpty(dependencyDirectory) &&
+                !string.Equals(dependencyDirectory, settingsDirectory, StringComparison.OrdinalIgnoreCase) &&
+                LoadLegacyCdSettings(dependencyDirectory))
+                return true;
+            if (!string.IsNullOrEmpty(legacyDependencyDirectory) &&
+                !string.Equals(legacyDependencyDirectory, settingsDirectory, StringComparison.OrdinalIgnoreCase) &&
+                LoadLegacyCdSettings(legacyDependencyDirectory))
+                return true;
+            if (!string.IsNullOrEmpty(storagePath) &&
+                !string.Equals(storagePath, settingsDirectory, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(storagePath, dependencyDirectory, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(storagePath, legacyDependencyDirectory, StringComparison.OrdinalIgnoreCase) &&
+                LoadLegacyCdSettings(storagePath))
+                return true;
+            return false;
         }
 
         private bool LoadLegacyCdSettings(string storagePath)
@@ -47169,25 +47741,12 @@ using D2DX = SharpDX.DXGI;
 		{
 			try
 			{
-				using (var stream = typeof(CenterKnobArt).Assembly.GetManifestResourceStream("MusicBeePlugin.CdKnobReference.png"))
+				using (var stream = typeof(CenterKnobArt).Assembly.GetManifestResourceStream("MusicBeePlugin.SilverKnob.png"))
 				{
 					if (stream == null) return null;
 					using (var source = Image.FromStream(stream))
 					{
-						var crop = new Rectangle(15, 15, 130, 130);
-						if (source.Width < crop.Right || source.Height < crop.Bottom) return null;
-						var result = new Bitmap(crop.Width, crop.Height, PixelFormat.Format32bppPArgb);
-						using (var graphics = Graphics.FromImage(result))
-						using (var mask = new GraphicsPath())
-						{
-							graphics.Clear(Color.Transparent);
-							graphics.SmoothingMode = SmoothingMode.AntiAlias;
-							graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-							mask.AddEllipse(0.5f, 0.5f, crop.Width - 1f, crop.Height - 1f);
-							graphics.SetClip(mask);
-							graphics.DrawImage(source, new Rectangle(0, 0, crop.Width, crop.Height), crop, GraphicsUnit.Pixel);
-						}
-						return result;
+						return new Bitmap(source);
 					}
 				}
 			}
@@ -48376,6 +48935,16 @@ using D2DX = SharpDX.DXGI;
         private float PlaybackFade
         {
             get { return settings.FadeSpectrumOnPlayPause ? spectrumPlaybackFade : 1f; }
+        }
+
+        public bool PlaybackFadeComplete
+        {
+            get
+            {
+                if (!settings.FadeSpectrumOnPlayPause) return true;
+                var target = playing ? 1f : 0f;
+                return Math.Abs(spectrumPlaybackFade - target) < 0.004f;
+            }
         }
 
         private float SampleBand(float[] s, int band, int bandCount)

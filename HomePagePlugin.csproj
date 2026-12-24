@@ -16,7 +16,11 @@
   <ItemGroup>
     <Compile Include="HomePagePlugin.cs" />
     <EmbeddedResource Include="warning.png" LogicalName="MusicBeePlugin.warning.png" />
-    <EmbeddedResource Include="Screenshot 2026-12-23 223734.png" LogicalName="MusicBeePlugin.CdKnobReference.png" />
+    <EmbeddedResource Include="song-lyric-music-svgrepo-com.png" LogicalName="MusicBeePlugin.SongLyricMusic.png" />
+    <EmbeddedResource Include="428371bb-8c80-4e83-a93c-05cbcf807672.png" LogicalName="MusicBeePlugin.SilverKnob.png" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)sharpdx/4.2.0/lib/net45/SharpDX.dll" LogicalName="MusicBeePlugin.RotatingElement.SharpDX.dll" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)sharpdx.direct2d1/4.2.0/lib/net45/SharpDX.Direct2D1.dll" LogicalName="MusicBeePlugin.RotatingElement.SharpDX.Direct2D1.dll" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)sharpdx.dxgi/4.2.0/lib/net45/SharpDX.DXGI.dll" LogicalName="MusicBeePlugin.RotatingElement.SharpDX.DXGI.dll" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,13 +33,8 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- SharpDX goes into "HomePage Plugin\RotatingElement" beside the plugin DLL: copy both into MusicBee\Plugins -->
-  <Target Name="ArrangeRotatingElementDependencies" AfterTargets="Build">
-    <MakeDir Directories="$(OutDir)HomePage Plugin\RotatingElement" />
-    <ItemGroup>
-      <RotatingElementDependencies Include="$(OutDir)SharpDX.dll;$(OutDir)SharpDX.Direct2D1.dll;$(OutDir)SharpDX.DXGI.dll" />
-    </ItemGroup>
-    <Move SourceFiles="@(RotatingElementDependencies)" DestinationFolder="$(OutDir)HomePage Plugin\RotatingElement" />
+  <Target Name="RemoveRotatingElementDependenciesFromOutput" AfterTargets="Build">
+    <Delete Files="$(OutDir)SharpDX.dll;$(OutDir)SharpDX.Direct2D1.dll;$(OutDir)SharpDX.DXGI.dll;$(OutDir)RotatingElement\SharpDX.dll;$(OutDir)RotatingElement\SharpDX.Direct2D1.dll;$(OutDir)RotatingElement\SharpDX.DXGI.dll;$(OutDir)HomePage Plugin\RotatingElement\SharpDX.dll;$(OutDir)HomePage Plugin\RotatingElement\SharpDX.Direct2D1.dll;$(OutDir)HomePage Plugin\RotatingElement\SharpDX.DXGI.dll" />
   </Target>
 
 </Project>
